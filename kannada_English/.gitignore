@@ -1,4 +1,6 @@
 .venv/
 .model_cache/
+.voice_messages/
 __pycache__/
 *.py[cod]
+.env

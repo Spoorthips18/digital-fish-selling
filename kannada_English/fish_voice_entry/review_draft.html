@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review fish listing draft</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; color: #17211b; background: #f4f7f4; }
+    body { max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    main { background: white; border: 1px solid #d7e2d9; border-radius: 12px; padding: 1.5rem; }
+    h1 { margin-top: 0; }
+    .note { color: #43564a; line-height: 1.5; }
+    label { display: block; font-weight: 650; margin-top: 1rem; }
+    input, select, button { box-sizing: border-box; font: inherit; width: 100%; padding: .7rem; margin-top: .35rem; }
+    input, select { border: 1px solid #9aa99d; border-radius: 6px; }
+    button { border: 0; border-radius: 6px; cursor: pointer; background: #176b45; color: white; font-weight: 700; }
+    button:disabled { background: #89958c; cursor: not-allowed; }
+    #save { margin-top: 1.25rem; }
+    #status { min-height: 1.5rem; margin-top: 1rem; }
+    #transcript { white-space: pre-wrap; overflow-wrap: anywhere; background: #f4f7f4; padding: .8rem; border-radius: 6px; }
+    .required { color: #8a3d00; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Review fish listing draft</h1>
+    <p class="note">Load the JSON draft, check the extracted details, and correct anything that is wrong. This page only saves a reviewed draft; it does not publish a listing.</p>
+
+    <label for="draft-file">Choose the fish listing draft JSON</label>
+    <input id="draft-file" type="file" accept="application/json,.json">
+
+    <section id="review" hidden>
+      <p><strong>Voice transcript</strong></p>
+      <div id="transcript">No transcript was included in the draft.</div>
+
+      <label for="fish-type">Fish type</label>
+      <input id="fish-type" autocomplete="off">
+
+      <label for="quantity">Quantity</label>
+      <input id="quantity" autocomplete="off" placeholder="For example: 5 kg">
+
+      <label for="price-per-kg">Price per kg</label>
+      <input id="price-per-kg" autocomplete="off" placeholder="For example: ₹300 per kg">
+
+      <label for="catch-period">When was the fish caught?</label>
+      <select id="catch-period">
+        <option value="">Not stated / needs confirmation</option>
+        <option value="morning">Morning</option>
+        <option value="afternoon">Afternoon</option>
+        <option value="evening">Evening</option>
+        <option value="night">Night</option>
+      </select>
+
+      <label for="ready-time">When will it be ready to sell?</label>
+      <input id="ready-time" autocomplete="off" placeholder="For example: 4 PM">
+
+      <p class="note required">Review every field. Blank values need confirmation from the fisherman.</p>
+      <button id="save" type="button">Save reviewed draft</button>
+    </section>
+    <p id="status" role="status" aria-live="polite"></p>
+  </main>
+
+  <script>
+    const fileInput = document.querySelector("#draft-file");
+    const review = document.querySelector("#review");
+    const status = document.querySelector("#status");
+    let draft = null;
+
+    const fields = {
+      fish_type: document.querySelector("#fish-type"),
+      quantity: document.querySelector("#quantity"),
+      price_per_kg: document.querySelector("#price-per-kg"),
+      catch_period: document.querySelector("#catch-period"),
+      ready_to_sell_time: document.querySelector("#ready-time")
+    };
+
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+      try {
+        draft = JSON.parse(await file.text());
+        for (const [key, input] of Object.entries(fields)) {
+          input.value = typeof draft[key] === "string" ? draft[key] : "";
+        }
+        document.querySelector("#transcript").textContent = draft.transcript || "No transcript was included in the draft.";
+        review.hidden = false;
+        status.textContent = "Draft loaded. Check and correct the details before saving.";
+      } catch {
+        draft = null;
+        review.hidden = true;
+        status.textContent = "Could not read that JSON file. Select a fish listing draft created by the extractor.";
+      }
+    });
+
+    document.querySelector("#save").addEventListener("click", () => {
+      if (!draft) return;
+      for (const [key, input] of Object.entries(fields)) {
+        draft[key] = input.value.trim() || null;
+      }
+      draft.review_required = false;
+      draft.missing_fields = Object.entries(fields)
+        .filter(([, input]) => !input.value.trim())
+        .map(([key]) => key);
+      draft.published = false;
+
+      const file = new Blob([JSON.stringify(draft, null, 2)], { type: "application/json;charset=utf-8" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(file);
+      link.download = "reviewed-fish-listing-draft.json";
+      link.click();
+      URL.revokeObjectURL(link.href);
+      status.textContent = "Reviewed draft saved to Downloads. It has not been published.";
+    });
+  </script>
+</body>
+</html>
