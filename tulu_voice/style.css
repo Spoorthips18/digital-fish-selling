@@ -1,0 +1,53 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #18332d;
+  background: #eef5f0;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.recorder-card {
+  width: min(100%, 560px);
+  padding: clamp(24px, 6vw, 44px);
+  border: 1px solid #d7e5dc;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 18px 50px #214a3612;
+}
+
+.eyebrow { margin: 0 0 10px; color: #287354; font-size: .82rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+h1 { margin: 0; font-size: clamp(1.8rem, 5vw, 2.4rem); }
+.intro { margin: 14px 0 26px; color: #53655e; line-height: 1.6; }
+.recording-info { display: flex; align-items: center; gap: 9px; margin: 0 0 16px; color: #53655e; font-size: .95rem; }
+.recording-indicator { width: 10px; height: 10px; border-radius: 50%; background: #9aa9a0; }
+.recording-info.is-recording { color: #a32e2e; font-weight: 700; }
+.recording-info.is-recording .recording-indicator { background: #d43d3d; animation: pulse 1.2s ease-in-out infinite; }
+#recordingTime { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 700; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; }
+button { min-height: 44px; padding: 10px 16px; border: 1px solid #b9cec1; border-radius: 10px; background: #fff; color: #18332d; font: inherit; font-weight: 650; cursor: pointer; }
+button.primary { border-color: #176b49; background: #176b49; color: #fff; }
+button:disabled { opacity: .48; cursor: not-allowed; }
+button:focus-visible { outline: 3px solid #f0bc55; outline-offset: 3px; }
+.status { min-height: 1.5em; margin: 20px 0; color: #287354; font-weight: 650; }
+.status.error { color: #a32e2e; }
+.preview { padding-top: 18px; border-top: 1px solid #e1ebe4; }
+.preview h2 { margin: 0 0 12px; font-size: 1.05rem; }
+audio { width: 100%; }
+.recipient-label { display: block; margin: 18px 0 7px; font-weight: 650; }
+input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #b9cec1; border-radius: 10px; color: #18332d; font: inherit; }
+input:focus-visible { outline: 3px solid #f0bc55; outline-offset: 2px; }
+.send-button { margin-top: 12px; }
+.upload-help { margin: 10px 0 0; color: #6b7972; font-size: .88rem; }
+.privacy-note { margin: 22px 0 0; color: #6b7972; font-size: .9rem; }
+
+@keyframes pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .recording-info.is-recording .recording-indicator { animation: none; } }

@@ -1,4 +1,4 @@
-﻿"""Application settings."""
+"""Application settings."""
 
 import os
 import secrets

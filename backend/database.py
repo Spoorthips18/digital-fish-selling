@@ -1,4 +1,4 @@
-﻿"""SQLite connection and schema setup for the fish marketplace."""
+"""SQLite connection and schema setup for the fish marketplace."""
 
 import sqlite3
 from pathlib import Path
