@@ -4,3 +4,5 @@ imageio-ffmpeg==0.8.2
 openai-whisper==20250625
 transformers==4.57.6
 torch==2.15.0+cpu
+sarvamai==0.1.50
+Flask==3.1.3
