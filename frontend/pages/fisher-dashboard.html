@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#063b4a">
+  <title>Fisher dashboard | SeaBasket</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <script src="../js/config.js" defer></script>
+  <script src="../js/dashboard.js" defer></script>
+</head>
+<body class="dashboard-page">
+  <header class="site-header dashboard-header">
+    <a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">≈</span> SeaBasket</a>
+    <nav class="dashboard-nav" aria-label="Dashboard navigation">
+      <a class="active" href="fisher-dashboard.html">Dashboard</a>
+      <a href="#my-catch">My catch</a>
+      <a href="../index.html">Marketplace</a>
+    </nav>
+    <a class="profile-chip" href="../index.html" aria-label="Account menu, demo user"><span class="profile-avatar">F</span><span>Fisher account</span><span aria-hidden="true">⌄</span></a>
+  </header>
+  <main class="dashboard-main">
+    <div class="dashboard-welcome">
+      <div><p class="eyebrow">FISHER DASHBOARD</p><h1>Good day, <em>Fisher.</em></h1><p class="welcome-subtitle">A clear view of your catch and what's ready to share.</p></div>
+      <div class="date-chip"><span aria-hidden="true">◷</span> Your daily catch space</div>
+    </div>
+
+    <section class="summary-grid" aria-label="Catch summary">
+      <article class="summary-card"><span class="summary-icon sea-icon" aria-hidden="true">≈</span><div><p>Active listings</p><strong>0</strong><small>Available to customers</small></div></article>
+      <article class="summary-card"><span class="summary-icon green-icon" aria-hidden="true">✳</span><div><p>Today's catch</p><strong>Not added</strong><small>Share your catch for today</small></div></article>
+      <article class="summary-card"><span class="summary-icon sand-icon" aria-hidden="true">↗</span><div><p>Orders received</p><strong>0</strong><small>Orders will show here</small></div></article>
+    </section>
+
+    <section class="catch-panel" id="my-catch" aria-labelledby="catch-heading">
+      <div class="panel-heading"><div><p class="eyebrow">YOUR MARKETPLACE</p><h2 id="catch-heading">Your catch listings</h2></div><span class="listing-count">0 listings</span></div>
+      <div class="empty-state"><div class="empty-illustration" aria-hidden="true"><span class="empty-sun"></span><span class="empty-wave wave-a"></span><span class="empty-wave wave-b"></span><span class="empty-fish">✦</span></div><h3>Your first catch starts here</h3><p>Add the fish you brought in today so customers can discover what's fresh.</p><a class="button button-primary" href="add-catch.html">Add today's catch <span aria-hidden="true">→</span></a></div>
+    </section>
+
+    <aside class="dashboard-tip"><span aria-hidden="true">✳</span><p><strong>A little tip</strong><br>Clear photos and up-to-date quantities help customers choose with confidence.</p><a href="../index.html#how-it-works">How SeaBasket works <span aria-hidden="true">→</span></a></aside>
+  </main>
+  <footer class="dashboard-footer"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">≈</span> SeaBasket</a><span>Fresh catch, familiar faces.</span></footer>
+</body>
+</html>

@@ -1,0 +1,159 @@
+"""SQLite connection and schema setup for the fish marketplace."""
+
+import sqlite3
+from pathlib import Path
+
+
+DATABASE_PATH = Path(__file__).resolve().parent / "marketplace.db"
+
+
+def get_db_connection():
+    """Open a database connection with foreign-key checks enabled."""
+    connection = sqlite3.connect(DATABASE_PATH)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
+    return connection
+
+
+def migrate_fish_quantity_constraint(connection):
+    """Allow zero remaining stock while preserving existing fish and order records."""
+    table = connection.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'fish_listings'"
+    ).fetchone()
+    normalized_sql = " ".join(table["sql"].lower().split()) if table else ""
+    normalized_sql = normalized_sql.replace("check(", "check (")
+    if table is None or "check (quantity > 0)" not in normalized_sql:
+        return
+
+    connection.execute("PRAGMA foreign_keys = OFF")
+    try:
+        connection.executescript(
+            """
+            BEGIN IMMEDIATE;
+            CREATE TABLE fish_listings_new (
+                fish_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                fisherman_id INTEGER NOT NULL,
+                fish_name TEXT NOT NULL,
+                description TEXT,
+                quantity REAL NOT NULL CHECK (quantity >= 0),
+                price REAL NOT NULL CHECK (price >= 0),
+                image_path TEXT,
+                catch_date TEXT,
+                availability_date TEXT,
+                availability_time TEXT,
+                status TEXT NOT NULL DEFAULT 'available'
+                    CHECK (status IN ('available', 'reserved', 'sold', 'unavailable')),
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (fisherman_id) REFERENCES users(user_id) ON DELETE CASCADE
+            );
+            INSERT INTO fish_listings_new
+                (fish_id, fisherman_id, fish_name, description, quantity, price,
+                 image_path, catch_date, availability_date, availability_time, status, created_at)
+            SELECT fish_id, fisherman_id, fish_name, description, quantity, price,
+                   image_path, catch_date, availability_date, availability_time, status, created_at
+            FROM fish_listings;
+            DROP TABLE fish_listings;
+            ALTER TABLE fish_listings_new RENAME TO fish_listings;
+            COMMIT;
+            """
+        )
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.execute("PRAGMA foreign_keys = ON")
+
+    violations = connection.execute("PRAGMA foreign_key_check").fetchall()
+    if violations:
+        raise sqlite3.IntegrityError("Database migration found broken foreign-key references.")
+
+    connection.executescript(
+        """
+        CREATE INDEX IF NOT EXISTS idx_fish_listings_fisherman
+            ON fish_listings(fisherman_id);
+        CREATE INDEX IF NOT EXISTS idx_fish_listings_status
+            ON fish_listings(status);
+        """
+    )
+
+
+def initialize_db():
+    """Create project tables and apply safe schema updates when needed."""
+    schema = """
+    CREATE TABLE IF NOT EXISTS users (
+        user_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL COLLATE NOCASE UNIQUE,
+        phone TEXT,
+        password_hash TEXT NOT NULL,
+        role TEXT NOT NULL CHECK (role IN ('fisherman', 'customer')),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS fish_listings (
+        fish_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        fisherman_id INTEGER NOT NULL,
+        fish_name TEXT NOT NULL,
+        description TEXT,
+        quantity REAL NOT NULL CHECK (quantity >= 0),
+        price REAL NOT NULL CHECK (price >= 0),
+        image_path TEXT,
+        catch_date TEXT,
+        availability_date TEXT,
+        availability_time TEXT,
+        status TEXT NOT NULL DEFAULT 'available'
+            CHECK (status IN ('available', 'reserved', 'sold', 'unavailable')),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (fisherman_id) REFERENCES users(user_id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS orders (
+        order_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        customer_id INTEGER NOT NULL,
+        total_amount REAL NOT NULL DEFAULT 0 CHECK (total_amount >= 0),
+        order_status TEXT NOT NULL DEFAULT 'pending'
+            CHECK (order_status IN ('pending', 'confirmed', 'completed', 'cancelled')),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (customer_id) REFERENCES users(user_id) ON DELETE RESTRICT
+    );
+
+    CREATE TABLE IF NOT EXISTS order_items (
+        order_item_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id INTEGER NOT NULL,
+        fish_id INTEGER NOT NULL,
+        quantity REAL NOT NULL CHECK (quantity > 0),
+        price REAL NOT NULL CHECK (price >= 0),
+        FOREIGN KEY (order_id) REFERENCES orders(order_id) ON DELETE CASCADE,
+        FOREIGN KEY (fish_id) REFERENCES fish_listings(fish_id) ON DELETE RESTRICT
+    );
+
+    CREATE TABLE IF NOT EXISTS messages (
+        message_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sender_id INTEGER NOT NULL,
+        receiver_id INTEGER NOT NULL,
+        message_type TEXT NOT NULL CHECK (message_type IN ('text', 'audio', 'voice')),
+        message_text TEXT,
+        audio_path TEXT,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (sender_id) REFERENCES users(user_id) ON DELETE CASCADE,
+        FOREIGN KEY (receiver_id) REFERENCES users(user_id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_fish_listings_fisherman
+        ON fish_listings(fisherman_id);
+    CREATE INDEX IF NOT EXISTS idx_fish_listings_status
+        ON fish_listings(status);
+    CREATE INDEX IF NOT EXISTS idx_orders_customer
+        ON orders(customer_id);
+    CREATE INDEX IF NOT EXISTS idx_messages_conversation
+        ON messages(sender_id, receiver_id, created_at);
+    """
+
+    connection = get_db_connection()
+    try:
+        connection.executescript(schema)
+        migrate_fish_quantity_constraint(connection)
+        connection.commit()
+    finally:
+        connection.close()
+

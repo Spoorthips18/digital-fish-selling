@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tulu Voice Recorder</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <main class="recorder-card">
+      <p class="eyebrow">Fish Marketplace | Member 4</p>
+      <h1>Tulu voice message</h1>
+      <p class="intro">Record a voice message, listen to it, then send the original audio to a marketplace account.</p>
+
+      <div class="recording-info">
+        <span id="recordingIndicator" class="recording-indicator" aria-hidden="true"></span>
+        <span id="recordingLabel">Not recording</span>
+        <time id="recordingTime" aria-label="Recording duration">00:00</time>
+      </div>
+
+      <div class="controls" role="group" aria-label="Recording controls">
+        <button id="startButton" class="primary" type="button">Start recording</button>
+        <button id="stopButton" type="button" disabled>Stop recording</button>
+        <button id="againButton" type="button" disabled>Record again</button>
+      </div>
+
+      <p id="status" class="status" role="status" aria-live="polite">Ready to record.</p>
+      <section id="previewSection" class="preview" hidden>
+        <h2>Listen to your recording</h2>
+        <audio id="audioPreview" controls></audio>
+        <label class="recipient-label" for="receiverId">Recipient account ID</label>
+        <input id="receiverId" name="receiver_id" type="number" min="1" step="1" inputmode="numeric" autocomplete="off" required>
+        <button id="sendButton" class="primary send-button" type="button" disabled>Send recording</button>
+        <p class="upload-help">Sending requires a signed-in marketplace account and a running Flask server.</p>
+      </section>
+      <p class="privacy-note">Tulu stays audio-only. The recording is not transcribed or translated.</p>
+    </main>
+  </body>
+</html>

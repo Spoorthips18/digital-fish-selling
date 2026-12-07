@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kannada-English Audio Recorder</title>
+  <style>
+    body { max-width: 38rem; margin: 3rem auto; padding: 0 1rem; font: 1rem/1.5 system-ui, sans-serif; color: #18212b; }
+    h1 { line-height: 1.2; }
+    button, a { display: inline-block; margin: 0.25rem 0.5rem 0.25rem 0; padding: 0.65rem 1rem; font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: 0.55; }
+    #status { min-height: 1.5em; padding: 0.75rem; background: #f0f4f8; border-radius: 0.35rem; }
+    audio { display: block; width: 100%; margin: 1rem 0; }
+  </style>
+</head>
+<body>
+  <h1>Kannada-English Audio Recorder</h1>
+  <p>Record a short sentence in Kannada or English, then play or download the original audio.</p>
+
+  <button id="startButton" type="button">Start recording</button>
+  <button id="stopButton" type="button" disabled>Stop recording</button>
+  <p id="status" role="status" aria-live="polite">Ready. Choose Start recording and allow microphone access.</p>
+  <audio id="playback" controls hidden></audio>
+  <a id="downloadLink" hidden>Download original recording</a>
+
+  <script>
+    const startButton = document.querySelector("#startButton");
+    const stopButton = document.querySelector("#stopButton");
+    const statusText = document.querySelector("#status");
+    const playback = document.querySelector("#playback");
+    const downloadLink = document.querySelector("#downloadLink");
+
+    let mediaRecorder;
+    let microphoneStream;
+    let audioChunks = [];
+    let previousAudioUrl;
+
+    function chooseAudioType() {
+      const types = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
+      return types.find((type) => MediaRecorder.isTypeSupported(type)) || "";
+    }
+
+    startButton.addEventListener("click", async () => {
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+        statusText.textContent = "This browser does not support microphone recording. Try a current version of Chrome or Edge.";
+        return;
+      }
+
+      try {
+        microphoneStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const audioType = chooseAudioType();
+        mediaRecorder = audioType
+          ? new MediaRecorder(microphoneStream, { mimeType: audioType })
+          : new MediaRecorder(microphoneStream);
+        audioChunks = [];
+
+        mediaRecorder.addEventListener("dataavailable", (event) => {
+          if (event.data.size > 0) audioChunks.push(event.data);
+        });
+
+        mediaRecorder.addEventListener("stop", () => {
+          const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+          if (previousAudioUrl) URL.revokeObjectURL(previousAudioUrl);
+          previousAudioUrl = URL.createObjectURL(blob);
+          playback.src = previousAudioUrl;
+          playback.hidden = false;
+
+          const extension = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm";
+          downloadLink.href = previousAudioUrl;
+          downloadLink.download = `voice-recording.${extension}`;
+          downloadLink.hidden = false;
+          statusText.textContent = `Recording ready (${(blob.size / 1024).toFixed(1)} KB). Play it back or download the original audio.`;
+
+          microphoneStream.getTracks().forEach((track) => track.stop());
+          microphoneStream = null;
+          startButton.disabled = false;
+          stopButton.disabled = true;
+        }, { once: true });
+
+        mediaRecorder.start();
+        startButton.disabled = true;
+        stopButton.disabled = false;
+        playback.hidden = true;
+        downloadLink.hidden = true;
+        statusText.textContent = "Recording… Speak in Kannada or English, then choose Stop recording.";
+      } catch (error) {
+        statusText.textContent = `Could not start recording: ${error.message}. Check microphone permission and that a microphone is connected.`;
+        if (microphoneStream) microphoneStream.getTracks().forEach((track) => track.stop());
+        microphoneStream = null;
+        startButton.disabled = false;
+        stopButton.disabled = true;
+      }
+    });
+
+    stopButton.addEventListener("click", () => {
+      if (mediaRecorder?.state === "recording") {
+        mediaRecorder.stop();
+        statusText.textContent = "Finishing the recording…";
+      }
+    });
+  </script>
+</body>
+</html>
