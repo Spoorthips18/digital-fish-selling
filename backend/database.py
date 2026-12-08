@@ -38,6 +38,8 @@ def migrate_fish_quantity_constraint(connection):
                 quantity REAL NOT NULL CHECK (quantity >= 0),
                 price REAL NOT NULL CHECK (price >= 0),
                 image_path TEXT,
+                catch_period TEXT CHECK (catch_period IS NULL OR catch_period IN ('morning', 'afternoon', 'evening')),
+                pickup_location TEXT,
                 catch_date TEXT,
                 availability_date TEXT,
                 availability_time TEXT,
@@ -48,9 +50,9 @@ def migrate_fish_quantity_constraint(connection):
             );
             INSERT INTO fish_listings_new
                 (fish_id, fisherman_id, fish_name, description, quantity, price,
-                 image_path, catch_date, availability_date, availability_time, status, created_at)
+                 image_path, catch_period, pickup_location, catch_date, availability_date, availability_time, status, created_at)
             SELECT fish_id, fisherman_id, fish_name, description, quantity, price,
-                   image_path, catch_date, availability_date, availability_time, status, created_at
+                   image_path, catch_period, pickup_location, catch_date, availability_date, availability_time, status, created_at
             FROM fish_listings;
             DROP TABLE fish_listings;
             ALTER TABLE fish_listings_new RENAME TO fish_listings;
@@ -98,6 +100,8 @@ def initialize_db():
         quantity REAL NOT NULL CHECK (quantity >= 0),
         price REAL NOT NULL CHECK (price >= 0),
         image_path TEXT,
+        catch_period TEXT CHECK (catch_period IS NULL OR catch_period IN ('morning', 'afternoon', 'evening')),
+        pickup_location TEXT,
         catch_date TEXT,
         availability_date TEXT,
         availability_time TEXT,
@@ -139,6 +143,15 @@ def initialize_db():
         FOREIGN KEY (receiver_id) REFERENCES users(user_id) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS message_translations (
+        message_id INTEGER PRIMARY KEY,
+        source_language TEXT NOT NULL CHECK (source_language IN ('kn', 'en')),
+        target_language TEXT NOT NULL CHECK (target_language IN ('kn', 'en')),
+        translated_text TEXT NOT NULL,
+        translated_audio_path TEXT,
+        FOREIGN KEY (message_id) REFERENCES messages(message_id) ON DELETE CASCADE
+    );
+
     CREATE INDEX IF NOT EXISTS idx_fish_listings_fisherman
         ON fish_listings(fisherman_id);
     CREATE INDEX IF NOT EXISTS idx_fish_listings_status
@@ -152,6 +165,16 @@ def initialize_db():
     connection = get_db_connection()
     try:
         connection.executescript(schema)
+        fish_columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(fish_listings)").fetchall()
+        }
+        missing_fish_columns = {
+            "catch_period": "TEXT CHECK (catch_period IS NULL OR catch_period IN ('morning', 'afternoon', 'evening'))",
+            "pickup_location": "TEXT",
+        }
+        for column, definition in missing_fish_columns.items():
+            if column not in fish_columns:
+                connection.execute(f"ALTER TABLE fish_listings ADD COLUMN {column} {definition}")
         migrate_fish_quantity_constraint(connection)
         connection.commit()
     finally:

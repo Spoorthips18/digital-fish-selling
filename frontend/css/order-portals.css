@@ -1,0 +1,21 @@
+.order-portal-main { max-width: 850px; }
+.portal-status { margin: 16px 0; color: var(--teal); font-size: 12px; }
+.customer-order-list,
+.fisher-order-list { display: grid; gap: 13px; margin: 17px 0 24px; }
+.customer-order-card,
+.fisher-order-card { padding: 17px; border: 1px solid #e4ebe4; border-radius: 7px; background: #fff; }
+.customer-order-heading,
+.fisher-order-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.customer-order-heading h2,
+.fisher-order-heading h3 { margin: 0; color: var(--deep); font: 600 19px var(--serif); }
+.order-status-badge { padding: 5px 9px; border-radius: 99px; background: #fff2d9; color: #916727; font-size: 10px; text-transform: capitalize; }
+.customer-order-items { margin: 13px 0; padding: 10px 0; border-top: 1px solid #edf1eb; border-bottom: 1px solid #edf1eb; }
+.customer-order-items p,
+.fisher-order-card p { margin: 6px 0; color: #607775; font-size: 11px; line-height: 1.6; }
+.customer-order-items .customer-order-fisher { color: #82918e; font-size: 10px; }
+.customer-order-total,
+.fisher-order-total { color: var(--deep); font-size: 12px; font-weight: 700; }
+.fisher-order-customer { margin-top: 12px !important; color: var(--deep) !important; font-weight: 600; }
+.fisher-order-item { padding-left: 10px; }
+.order-message-link { display: inline-flex; min-height: 36px; align-items: center; margin-top: 9px; padding: 0 13px; font-size: 10px; }
+.order-list-empty { padding: 25px; color: var(--muted); font-size: 12px; text-align: center; }

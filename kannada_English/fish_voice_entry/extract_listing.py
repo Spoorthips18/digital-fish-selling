@@ -16,8 +16,9 @@ FIELDS = (
     "price_per_kg",
     "catch_period",
     "ready_to_sell_time",
+    "pickup_location",
 )
-VALID_CATCH_PERIODS = {"morning", "afternoon", "evening", "night", None}
+VALID_CATCH_PERIODS = {"morning", "afternoon", "evening", None}
 
 
 def _catch_period_from_kannada(transcript: str) -> str | None:
@@ -26,7 +27,6 @@ def _catch_period_from_kannada(transcript: str) -> str | None:
         ("morning", ("ಬೆಳಿಗ್ಗೆ", "ಬೆಳಗ್ಗೆ")),
         ("afternoon", ("ಮಧ್ಯಾಹ್ನ",)),
         ("evening", ("ಸಂಜೆ",)),
-        ("night", ("ರಾತ್ರಿ",)),
     )
     for period, words in explicit_periods:
         if any(word in transcript for word in words):
@@ -54,19 +54,20 @@ def extract_listing(transcript: str) -> dict[str, Any]:
                 "content": (
                     "Extract only facts explicitly spoken in this fish listing transcript. "
                     "Return one JSON object with exactly these keys: fish_type, quantity, "
-                    "price_per_kg, catch_period, and ready_to_sell_time. "
+                    "price_per_kg, catch_period, ready_to_sell_time, and pickup_location. "
                     "Use a string for a stated value and null when it is missing or unclear. "
                     "Do not infer or invent any value. Keep quantity and price units in the "
                     "string, for example '5 kg' and '₹300 per kg'. Preserve a fish name in "
                     "the language/script spoken if unsure of its English equivalent. "
                     "If the transcript explicitly says 'Mixed Fish' or its direct equivalent, "
                     "set fish_type to 'Mixed Fish'; do not infer it from multiple fish names. "
-                    "catch_period must be exactly morning, afternoon, evening, night, or null. "
+                    "catch_period must be exactly morning, afternoon, evening, or null. "
                     "Recognize explicit Kannada period words too: ಬೆಳಿಗ್ಗೆ=morning, "
-                    "ಮಧ್ಯಾಹ್ನ=afternoon, ಸಂಜೆ=evening, ರಾತ್ರಿ=night. "
+                    "ಮಧ್ಯಾಹ್ನ=afternoon, ಸಂಜೆ=evening. "
                     "ready_to_sell_time must preserve the stated time or phrase as spoken, "
                     "and be null if not stated. Do not extract availability end times or "
-                    "calendar dates."
+                    "calendar dates. For pickup_location, use only a place the speaker explicitly "
+                    "names, such as a harbour, town, or market; return null if no pickup area is spoken."
                 ),
             },
             {"role": "user", "content": transcript},

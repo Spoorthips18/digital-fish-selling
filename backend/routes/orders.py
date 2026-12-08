@@ -42,10 +42,11 @@ def serialize_order(connection, order):
     """Return an order with its line items and buyer contact details."""
     order_data = dict(order)
     items = connection.execute(
-        """SELECT oi.order_item_id, oi.fish_id, fl.fish_name,
-                  oi.quantity, oi.price, fl.fisherman_id
+        """SELECT oi.order_item_id, oi.fish_id, fl.fish_name, fl.pickup_location,
+                  oi.quantity, oi.price, fl.fisherman_id, u.name AS fisherman_name
            FROM order_items AS oi
            JOIN fish_listings AS fl ON fl.fish_id = oi.fish_id
+           JOIN users AS u ON u.user_id = fl.fisherman_id
            WHERE oi.order_id = ?
            ORDER BY oi.order_item_id""",
         (order_data["order_id"],),

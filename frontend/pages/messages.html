@@ -1,7 +1,114 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#063b4a"><title>Messages | SeaBasket</title><link rel="stylesheet" href="../css/style.css"><link rel="stylesheet" href="../css/features.css"><script src="../js/features.js" defer></script></head>
-<body class="feature-page"><header class="site-header feature-header"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">≈</span> SeaBasket</a><nav class="feature-nav"><a href="customer-dashboard.html">Marketplace</a><a class="active" href="messages.html">Messages</a></nav><a class="profile-chip" href="login.html"><span class="profile-avatar">C</span><span>My account</span></a></header>
-<main class="feature-main messages-main"><div class="page-intro"><p class="eyebrow">STAY CONNECTED</p><h1>Talk with your <em>community.</em></h1><p>Text or use the voice options to connect with a fisher.</p></div><div class="communication-grid">
-<section class="feature-card chat-panel"><div class="communication-title"><div><p class="eyebrow">TEXT MESSAGES</p><h2>Ramesh · Fisher</h2></div><span class="online-indicator">● Available</span></div><div class="chat-thread" data-chat-thread aria-live="polite"><div class="chat-date">Today</div><div class="chat-bubble received">Good morning! Seer fish is available from today's catch.<time>8:12 am</time></div><div class="chat-bubble sent">Good morning. Is pickup available this afternoon?<time>8:16 am</time></div><div class="chat-bubble received">Yes, pickup is available until 6 pm at Malpe harbour.<time>8:18 am</time></div></div><form class="chat-compose" data-chat-form><label class="visually-hidden" for="chat-message">Write a message</label><input id="chat-message" name="message" placeholder="Write a message..." autocomplete="off" required><button type="submit" aria-label="Send message">→</button></form><p class="demo-note">Messages stay in this browser demo and are not sent to a fisher.</p></section>
-<div class="voice-column"><section class="feature-card voice-panel kannada-panel"><p class="eyebrow">MEMBER 3 INTEGRATION</p><h2>Kannada-English voice</h2><p>Voice communication interface for Kannada and English speakers. Voice recognition and translation can be connected by the voice team.</p><button class="outline-button" type="button" data-kannada-voice>Start voice conversation <span aria-hidden="true">◖</span></button><p class="voice-status" data-kannada-status aria-live="polite">Ready for voice integration</p></section>
-<section class="feature-card voice-panel tulu-panel"><p class="eyebrow">MEMBER 4 INTEGRATION</p><h2>Tulu audio message</h2><p>Record and preview an audio message. Audio stays as audio; this interface does not convert it to text.</p><div class="record-controls"><button class="record-button" type="button" data-record-button><span aria-hidden="true">●</span> Start recording</button><label class="outline-button file-audio-label" for="audio-file">Choose audio</label><input id="audio-file" type="file" accept="audio/*" data-audio-file hidden></div><audio class="audio-preview" controls data-audio-preview hidden></audio><div class="audio-actions"><button class="outline-button" type="button" data-clear-audio disabled>Clear</button><button class="button button-primary" type="button" data-send-audio disabled>Send audio <span aria-hidden="true">↑</span></button></div><p class="voice-status" data-tulu-status aria-live="polite">Allow microphone access to record.</p><p class="demo-note">Demo only: audio is not uploaded or delivered.</p></section></div></div></main><footer class="dashboard-footer"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">≈</span> SeaBasket</a><span>Fresh catch, familiar faces.</span></footer></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#063b4a">
+  <title>Messages | SeaBasket</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/features.css">
+  <link rel="stylesheet" href="../css/voice-integration.css">
+  <link rel="stylesheet" href="../css/message-inbox.css">
+  <link rel="stylesheet" href="../css/order-nav.css">
+  <script src="../js/config.js" defer></script>
+  <script src="../js/role-navigation.js" defer></script>
+  <script src="../js/features.js" defer></script>
+</head>
+<body class="feature-page">
+  <header class="site-header feature-header">
+    <a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">≈</span> SeaBasket</a>
+    <nav class="feature-nav" data-role-navigation aria-label="Main navigation"><a class="active" href="messages.html">Messages</a></nav>
+    <a class="profile-chip" href="login.html"><span class="profile-avatar">C</span><span>My account</span></a>
+  </header>
+  <main class="feature-main messages-main">
+    <div class="page-intro">
+      <p class="eyebrow">STAY CONNECTED</p>
+      <h1>Talk with your <em>community.</em></h1>
+      <p>Send typed or translated voice messages to a marketplace account.</p>
+    </div>
+    <div class="communication-grid">
+      <section class="feature-card chat-panel">
+        <div class="communication-title">
+          <div><p class="eyebrow">MESSAGES</p><h2>Marketplace conversation</h2></div>
+        </div>
+        <section class="conversation-inbox" aria-label="Message list">
+          <div class="conversation-inbox-heading"><h3>Your message list</h3><button class="outline-button" data-refresh-conversations type="button">Refresh</button></div>
+          <div class="conversation-list" data-conversation-list></div>
+          <p class="conversation-list-status" data-conversation-list-status aria-live="polite">Loading conversations...</p>
+        </section>
+        <div class="field recipient-field">
+          <label for="recipient-id">Other account ID</label>
+          <div class="recipient-controls">
+            <input id="recipient-id" data-recipient-id type="number" min="1" step="1" inputmode="numeric" required>
+            <button class="outline-button" data-load-conversation type="button">Load conversation</button>
+          </div>
+          <small>Use the other person’s marketplace account ID.</small>
+        </div>
+        <div class="chat-thread" data-chat-thread aria-live="polite">
+          <p class="demo-note" data-chat-empty>Enter an account ID and load a conversation.</p>
+        </div>
+        <form class="chat-compose" data-chat-form>
+          <label class="visually-hidden" for="chat-language">Message language</label>
+          <select id="chat-language" data-chat-language aria-label="Message language">
+            <option value="en">English</option>
+            <option value="kn">Kannada</option>
+          </select>
+          <label class="visually-hidden" for="chat-message">Write a message</label>
+          <input id="chat-message" data-chat-input name="message" placeholder="Write a message..." autocomplete="off" required>
+          <button type="submit" aria-label="Translate and send message">→</button>
+        </form>
+        <p class="voice-status" data-chat-status aria-live="polite">Typed messages will be translated before they are saved.</p>
+      </section>
+
+      <div class="voice-column">
+        <section class="feature-card voice-panel kannada-panel">
+          <p class="eyebrow">MEMBER 3 · KANNADA / ENGLISH</p>
+          <h2>Translated voice message</h2>
+          <p>Choose the language you will speak. The receiver can access the original recording, transcript, translated text, and translated speech.</p>
+          <label class="field-label" for="voice-language">I am speaking</label>
+          <select id="voice-language" data-voice-language>
+            <option value="kn">Kannada</option>
+            <option value="en">English</option>
+          </select>
+          <div class="record-controls">
+            <button class="record-button" data-voice-record type="button">Start recording</button>
+            <button class="outline-button" data-voice-stop type="button" disabled>Stop</button>
+            <label class="outline-button file-audio-label" for="voice-file">Choose audio</label>
+            <input id="voice-file" data-voice-file type="file" accept="audio/*" hidden>
+          </div>
+          <audio class="audio-preview" data-voice-preview controls hidden></audio>
+          <div class="audio-actions">
+            <button class="outline-button" data-voice-clear type="button" disabled>Clear</button>
+            <button class="button button-primary" data-voice-send type="button" disabled>Translate and send</button>
+          </div>
+          <p class="voice-status" data-voice-status aria-live="polite">Sign in, enter the other account ID, then record a short message.</p>
+          <div class="voice-result" data-voice-result hidden>
+            <p><strong>Original transcript:</strong> <span data-original-transcript></span></p>
+            <p><strong>Translated text:</strong> <span data-translated-text></span></p>
+            <label>Original recording<audio data-original-audio controls></audio></label>
+            <label>Translated speech<audio data-translated-audio controls></audio></label>
+          </div>
+        </section>
+
+        <section class="feature-card voice-panel tulu-panel">
+          <p class="eyebrow">MEMBER 4 · TULU</p>
+          <h2>Tulu audio message</h2>
+          <p>Tulu recordings are sent as audio without transcription or translation.</p>
+          <div class="record-controls">
+            <button class="record-button" type="button" data-record-button><span aria-hidden="true">●</span> Start recording</button>
+            <label class="outline-button file-audio-label" for="audio-file">Choose audio</label>
+            <input id="audio-file" type="file" accept="audio/*" data-audio-file hidden>
+          </div>
+          <audio class="audio-preview" controls data-audio-preview hidden></audio>
+          <div class="audio-actions">
+            <button class="outline-button" type="button" data-clear-audio disabled>Clear</button>
+            <button class="button button-primary" type="button" data-send-audio disabled>Send Tulu audio</button>
+          </div>
+          <p class="voice-status" data-tulu-status aria-live="polite">Sign in and enter the other account ID before sending.</p>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer class="dashboard-footer"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">≈</span> SeaBasket</a><span>Fresh catch, familiar faces.</span></footer>
+</body>
+</html>

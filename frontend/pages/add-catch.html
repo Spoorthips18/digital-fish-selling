@@ -1,16 +1,70 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#063b4a"><title>Add today's catch | SeaBasket</title><link rel="stylesheet" href="../css/style.css"><link rel="stylesheet" href="../css/features.css"><script src="../js/config.js" defer></script><script src="../js/features.js" defer></script></head>
-<body class="feature-page"><header class="site-header feature-header"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">≈</span> SeaBasket</a><nav class="feature-nav"><a href="fisher-dashboard.html">← Dashboard</a><a href="customer-dashboard.html">Marketplace</a></nav></header>
-<main class="feature-main form-main"><div class="page-intro"><p class="eyebrow">FISHER DASHBOARD / NEW LISTING</p><h1>Share today's <em>catch.</em></h1><p>Add the details customers need to find and order your fresh fish.</p></div>
-<form class="feature-card catch-form" data-catch-form>
-  <div class="form-section-title"><span>01</span><div><h2>Fish details</h2><p>Tell customers what you brought in.</p></div></div>
-  <div class="field-grid"><div class="field"><label for="fish-type">Fish type</label><select id="fish-type" name="fishType" required><option value="" disabled selected>Select fish type</option><option>Seer fish</option><option>Pomfret</option><option>Mackerel</option><option>Sardine</option><option>Prawns</option><option>Crab</option><option value="mixed">Mixed fish</option><option value="other">Other</option></select></div><div class="field" data-other-field hidden><label for="other-type">Fish name</label><input id="other-type" name="otherType" placeholder="Enter fish name"></div><div class="field full-field"><label for="fish-description">Description <span class="optional">(optional)</span></label><textarea id="fish-description" name="description" rows="3" placeholder="Add details about size, freshness, or how it was caught"></textarea></div></div>
-  <div class="form-section-title"><span>02</span><div><h2>Quantity and price</h2><p>Use the units customers will see on the listing.</p></div></div>
-  <div class="field-grid"><div class="field"><label for="quantity">Available quantity</label><div class="input-suffix"><input id="quantity" name="quantity" type="number" min="0.1" step="0.1" placeholder="For example, 5" required><span>kg</span></div></div><div class="field"><label for="price">Price per kilogram</label><div class="input-prefix"><span>₹</span><input id="price" name="price" type="number" min="1" step="1" placeholder="For example, 450" required></div></div></div>
-  <div class="form-section-title"><span>03</span><div><h2>Catch and availability</h2><p>Let customers know when this catch is from and when they can get it.</p></div></div>
-  <div class="field-grid"><div class="field"><label for="catch-date">Catch date</label><input id="catch-date" name="catchDate" type="date" required></div><div class="field"><label for="available-date">Available until</label><input id="available-date" name="availableUntil" type="date" required></div><div class="field"><label for="available-time">Available from</label><input id="available-time" name="availableFrom" type="time" required></div><div class="field"><label for="pickup-location">Pickup area</label><input id="pickup-location" name="pickupLocation" type="text" placeholder="Town, harbour, or market" required></div></div>
-  <div class="form-section-title"><span>04</span><div><h2>Add a photo</h2><p>A clear photo helps customers recognize your catch.</p></div></div>
-  <div class="upload-box"><label for="fish-photo" class="upload-label"><span aria-hidden="true">＋</span><strong>Choose a fish photo</strong><small>JPG or PNG, from your device</small></label><input id="fish-photo" name="photo" type="file" accept="image/*" data-photo-input><img class="photo-preview" data-photo-preview alt="Preview of selected fish photo" hidden></div>
-  <div class="voice-entry"><div><p class="eyebrow">OPTIONAL ENTRY SUPPORT</p><h3>Prefer to speak your catch details?</h3><p>Kannada-English voice entry can be connected here by the voice integration team.</p></div><button class="outline-button" type="button" data-voice-entry>Open voice-entry option</button><p class="inline-message" data-voice-message aria-live="polite"></p></div>
-  <div class="form-actions"><a class="text-link" href="fisher-dashboard.html">Cancel</a><button class="button button-primary" type="submit">Preview listing <span aria-hidden="true">→</span></button></div><p class="form-result" data-catch-result aria-live="polite"></p>
-</form></main><footer class="dashboard-footer"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">≈</span> SeaBasket</a><span>Fresh catch, familiar faces.</span></footer></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#063b4a">
+  <title>Add today's catch | SeaBasket</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/features.css">
+  <link rel="stylesheet" href="../css/voice-integration.css">
+  <script src="../js/config.js" defer></script>
+  <script src="../js/role-navigation.js" defer></script>
+  <script src="../js/features.js" defer></script>
+</head>
+<body class="feature-page" data-allowed-role="fisherman">
+  <header class="site-header feature-header">
+    <a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">≈</span> SeaBasket</a>
+    <nav class="feature-nav"><a href="fisher-dashboard.html">Dashboard</a><a href="fisher-dashboard.html#my-catch">My catch</a><a href="messages.html">Messages</a></nav>
+  </header>
+  <main class="feature-main form-main">
+    <div class="page-intro"><p class="eyebrow">FISHER DASHBOARD / NEW LISTING</p><h1>Share today's <em>catch.</em></h1><p>Enter details manually or speak them in Kannada or English. Review the draft before publishing.</p></div>
+    <form class="feature-card catch-form" data-catch-form>
+      <div class="form-section-title"><span>01</span><div><h2>Fish details</h2><p>Tell customers what you brought in.</p></div></div>
+      <div class="field-grid">
+        <div class="field"><label for="fish-type">Fish type</label><select id="fish-type" name="fishType" required><option value="" disabled selected>Select fish type</option><option value="Seer fish">Seer fish</option><option value="Pomfret">Pomfret</option><option value="Mackerel">Mackerel</option><option value="Sardine">Sardine</option><option value="Prawns">Prawns</option><option value="Crab">Crab</option><option value="Mixed Fish">Mixed Fish</option><option value="other">Other</option></select></div>
+        <div class="field" data-other-field hidden><label for="other-type">Fish name</label><input id="other-type" name="otherType" placeholder="Enter fish name"></div>
+        <div class="field full-field"><label for="fish-description">Description <span class="optional">(optional)</span></label><textarea id="fish-description" name="description" rows="3" placeholder="Add details about size, freshness, or how it was caught"></textarea></div>
+      </div>
+
+      <div class="form-section-title"><span>02</span><div><h2>Quantity and price</h2><p>Confirm the quantity and price per kilogram.</p></div></div>
+      <div class="field-grid">
+        <div class="field"><label for="quantity">Available quantity (kg)</label><div class="input-suffix"><input id="quantity" name="quantity" type="number" min="0.1" step="0.1" placeholder="For example, 5" required><span>kg</span></div></div>
+        <div class="field"><label for="price">Price per kilogram</label><div class="input-prefix"><span>₹</span><input id="price" name="price" type="number" min="0" step="1" placeholder="For example, 450" required></div></div>
+      </div>
+
+      <div class="form-section-title"><span>03</span><div><h2>Catch period and selling time</h2><p>Dates stay blank unless you enter them yourself.</p></div></div>
+      <div class="field-grid">
+        <div class="field"><label for="catch-period">When was it caught?</label><select id="catch-period" name="catchPeriod"><option value="">Select or confirm</option><option value="morning">Morning</option><option value="afternoon">Afternoon</option><option value="evening">Evening</option></select></div>
+        <div class="field"><label for="available-time">Ready to sell from <span class="optional">(optional)</span></label><input id="available-time" name="availableFrom" type="time"></div>
+        <div class="field"><label for="catch-date">Catch date <span class="optional">(optional)</span></label><input id="catch-date" name="catchDate" type="date"></div>
+        <div class="field"><label for="pickup-location">Pickup area</label><input id="pickup-location" name="pickupLocation" type="text" placeholder="Town, harbour, or market" required></div>
+      </div>
+
+      <div class="form-section-title"><span>04</span><div><h2>Voice entry (optional)</h2><p>Kannada and English can fill a draft. Tulu recordings are voice-only and are not translated.</p></div></div>
+      <div class="voice-entry voice-entry-expanded">
+        <div class="field-grid">
+          <div class="field"><label for="listing-voice-language">Recording language</label><select id="listing-voice-language" data-listing-voice-language><option value="kn">Kannada</option><option value="en">English</option><option value="tulu">Tulu (voice only)</option></select></div>
+          <div class="field"><label for="listing-voice-file">Choose an audio recording</label><input id="listing-voice-file" data-listing-voice-file type="file" accept="audio/*"></div>
+        </div>
+        <div class="record-controls">
+          <button class="record-button" data-listing-record type="button">Record details</button>
+          <button class="outline-button" data-listing-stop type="button" disabled>Stop</button>
+          <button class="outline-button" data-listing-extract type="button" disabled>Extract draft</button>
+        </div>
+        <audio class="audio-preview" data-listing-preview controls hidden></audio>
+        <p class="voice-status" data-voice-message aria-live="polite">A voice draft only fills the form. It never publishes the listing.</p>
+        <div class="voice-result" data-listing-draft-summary hidden></div>
+      </div>
+
+      <div class="form-section-title"><span>05</span><div><h2>Add a photo</h2><p>A clear photo helps customers recognize your catch.</p></div></div>
+      <div class="upload-box"><label for="fish-photo" class="upload-label"><span aria-hidden="true">＋</span><strong>Take a fish photo</strong><small>On a phone, this opens the camera when supported. JPG, PNG, or WebP.</small></label><input id="fish-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" data-photo-input><img class="photo-preview" data-photo-preview alt="Preview of selected fish" hidden></div>
+
+      <label class="review-confirmation"><input type="checkbox" data-listing-confirm required> I reviewed and confirm these details before publishing.</label>
+      <div class="form-actions"><a class="text-link" href="fisher-dashboard.html">Cancel</a><button class="button button-primary" type="submit">Publish reviewed listing <span aria-hidden="true">→</span></button></div>
+      <p class="form-result" data-catch-result aria-live="polite"></p>
+    </form>
+  </main>
+  <footer class="dashboard-footer"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">≈</span> SeaBasket</a><span>Fresh catch, familiar faces.</span></footer>
+</body>
+</html>

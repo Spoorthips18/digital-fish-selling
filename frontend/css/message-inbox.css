@@ -1,0 +1,13 @@
+.conversation-inbox { margin: 15px 0; padding: 13px; border: 1px solid #e7ece5; border-radius: 6px; background: #fbfdf9; }
+.conversation-inbox-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.conversation-inbox-heading h3 { margin: 0; color: var(--deep); font: 600 15px var(--serif); }
+.conversation-inbox-heading .outline-button { min-height: 30px; padding: 0 10px; }
+.conversation-list { display: grid; gap: 7px; max-height: 220px; margin-top: 10px; overflow-y: auto; }
+.conversation-list-item { display: grid; gap: 3px; width: 100%; padding: 9px 10px; border: 1px solid #e3ebe3; border-radius: 5px; background: #fff; color: var(--ink); text-align: left; cursor: pointer; }
+.conversation-list-item:hover,
+.conversation-list-item:focus-visible { border-color: var(--teal); outline: none; }
+.conversation-list-item strong { color: var(--deep); font-size: 11px; }
+.conversation-list-item span { overflow: hidden; color: #607775; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.conversation-list-item small,
+.conversation-list-status { color: #81918f; font-size: 9px; }
+.conversation-list-status { margin: 8px 0 0; }

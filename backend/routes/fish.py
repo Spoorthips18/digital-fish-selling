@@ -14,12 +14,19 @@ from database import get_db_connection
 
 fish_bp = Blueprint("fish", __name__)
 FISH_FIELDS = (
-    "fish_id, fisherman_id, fish_name, description, quantity, price, image_path, "
+    "fish_id, fisherman_id, fish_name, description, quantity, price, image_path, catch_period, pickup_location, "
     "catch_date, availability_date, availability_time, status, created_at"
+)
+MARKETPLACE_FIELDS = (
+    "fl.fish_id, fl.fisherman_id, fl.fish_name, fl.description, fl.quantity, fl.price, "
+    "fl.image_path, fl.catch_period, fl.pickup_location, fl.catch_date, fl.availability_date, "
+    "fl.availability_time, fl.status, fl.created_at, u.name AS fisherman_name"
 )
 ALLOWED_STATUSES = {"available", "reserved", "sold", "unavailable"}
 OPTIONAL_TEXT_FIELDS = {
     "description": 2000,
+    "catch_period": 20,
+    "pickup_location": 200,
     "catch_date": 10,
     "availability_date": 10,
     "availability_time": 20,
@@ -78,6 +85,11 @@ def validated_listing(data, existing=None):
             return None, f"{field} must be {max_length} characters or fewer."
         values[field] = value.strip() if isinstance(value, str) else None
 
+    if values["catch_period"] not in (None, "", "morning", "afternoon", "evening"):
+        return None, "catch_period must be morning, afternoon, evening, or null."
+    if values["catch_period"] == "":
+        values["catch_period"] = None
+
     for field in ("catch_date", "availability_date"):
         value = values[field]
         if value is not None:
@@ -129,12 +141,12 @@ def create_fish_listing():
     try:
         cursor = connection.execute(
             """INSERT INTO fish_listings
-               (fisherman_id, fish_name, description, quantity, price,
+               (fisherman_id, fish_name, description, quantity, price, catch_period, pickup_location,
                 catch_date, availability_date, availability_time, status)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 session["user_id"], values["fish_name"], values["description"],
-                values["quantity"], values["price"], values["catch_date"],
+                values["quantity"], values["price"], values["catch_period"], values["pickup_location"], values["catch_date"],
                 values["availability_date"], values["availability_time"], values["status"],
             ),
         )
@@ -164,12 +176,16 @@ def list_fish():
             if user["role"] != "fisherman":
                 return jsonify({"error": "A fisherman account is required for this view."}), 403
             listings = connection.execute(
-                f"SELECT {FISH_FIELDS} FROM fish_listings WHERE fisherman_id = ? ORDER BY created_at DESC, fish_id DESC",
+                f"SELECT {MARKETPLACE_FIELDS} FROM fish_listings AS fl "
+                "JOIN users AS u ON u.user_id = fl.fisherman_id "
+                "WHERE fl.fisherman_id = ? ORDER BY fl.created_at DESC, fl.fish_id DESC",
                 (user_id,),
             ).fetchall()
         else:
             listings = connection.execute(
-                f"SELECT {FISH_FIELDS} FROM fish_listings WHERE status = 'available' ORDER BY created_at DESC, fish_id DESC"
+                f"SELECT {MARKETPLACE_FIELDS} FROM fish_listings AS fl "
+                "JOIN users AS u ON u.user_id = fl.fisherman_id "
+                "WHERE fl.status = 'available' ORDER BY fl.created_at DESC, fl.fish_id DESC"
             ).fetchall()
         return jsonify({"fish": [dict(listing) for listing in listings], "count": len(listings)})
     finally:
@@ -212,11 +228,11 @@ def update_fish_listing(fish_id):
         connection.execute(
             """UPDATE fish_listings
                SET fish_name = ?, description = ?, quantity = ?, price = ?,
-                   catch_date = ?, availability_date = ?, availability_time = ?, status = ?
+                   catch_period = ?, pickup_location = ?, catch_date = ?, availability_date = ?, availability_time = ?, status = ?
                WHERE fish_id = ? AND fisherman_id = ?""",
             (
                 values["fish_name"], values["description"], values["quantity"],
-                values["price"], values["catch_date"], values["availability_date"],
+                values["price"], values["catch_period"], values["pickup_location"], values["catch_date"], values["availability_date"],
                 values["availability_time"], values["status"], fish_id, session["user_id"],
             ),
         )

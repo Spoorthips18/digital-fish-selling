@@ -4,14 +4,21 @@ Flask API for the fish marketplace project. The SQLite database is created autom
 
 ## Run locally
 
-From this `backend` directory:
+From the repository root, set up the backend environment once:
 
 ```powershell
-.\.venv\Scripts\Activate.ps1
-python app.py
+py -3.11 -m venv .\backend\.venv
+& ".\backend\.venv\Scripts\python.exe" -m pip install -r .\backend\requirements.txt
 ```
 
-Open `http://127.0.0.1:5000/api/health` to confirm that the API is running.
+Load the Sarvam key from the ignored module `.env` file, then start Flask:
+
+```powershell
+$env:SARVAM_API_KEY = (Get-Content .\kannada_English\.env | Where-Object { $_ -match '^SARVAM_API_KEY=' } | Select-Object -First 1) -replace '^SARVAM_API_KEY=', ''
+& ".\backend\.venv\Scripts\python.exe" ".\backend\app.py"
+```
+
+Open `http://127.0.0.1:5000/api/health` to confirm that the API is running. The same app serves Kannada-English processing routes under `/kannada-english/`.
 
 ## Account API (Stage 5)
 
@@ -70,13 +77,15 @@ Listing creation, changes, and deletion require a logged-in account with the `fi
   "description": "Fresh catch from this morning",
   "quantity": 5,
   "price": 240,
+  "catch_period": "morning",
+  "pickup_location": "Malpe harbour",
   "catch_date": "2026-12-06",
   "availability_date": "2026-12-06",
   "availability_time": "16:30"
 }
 ```
 
-`fish_name`, `quantity`, and `price` are required. The date/time and description fields are optional. The server sets the owner from the logged-in account; clients cannot choose a different owner or image path.
+`fish_name`, `quantity`, and `price` are required. `catch_period` (`morning`, `afternoon`, or `evening`), `pickup_location`, date/time, and description are optional. Dates are not filled automatically. The server sets the owner from the logged-in account; clients cannot choose a different owner or image path.
 
 ### Browse listings
 
@@ -158,15 +167,24 @@ A Tulu recording can be sent with `message_type=audio` and no `message_text`. Th
 
 Retrieve a recording with `GET /api/messages/audio/<message_id>` using the sender's or receiver's session cookie.
 
+### Kannada-English translated text and voice
+
+`POST /api/messages/translated-text` accepts JSON fields `receiver_id`, `message_text`, `source_language`, and `target_language` (`kn` or `en`). It translates and stores the source and translated text in one conversation message.
+
+`POST /api/messages/translated-audio` accepts multipart fields `receiver_id`, `language` (`kn` or `en`), and `audio`. It transcribes, translates, synthesizes the translated speech, and stores one authenticated message record with the original recording, transcript, translated text, and translated speech. This uses Sarvam services and consumes account credits.
+
+`GET /api/messages?with_user=<id>` includes `source_language`, `target_language`, `translated_text`, and, for translated voice messages, `audio_url` and `translated_audio_url`. Both audio URLs require the sender's or receiver's login session.
+
+The independent Kannada-English draft/translation endpoints are also mounted under `/kannada-english/`; for example, `POST /kannada-english/api/fish-listing/draft`. Draft extraction requires a logged-in fisherman. It returns a review-only draft and never publishes a listing.
+
 ## API checks and frontend connection (Stage 11)
 
-There is no `frontend/` directory in the repository yet, so frontend-specific wiring must wait until Member 1's files are available. The backend can be checked now with its automated tests, and the examples below show how a browser client should call it.
+The frontend now calls the login, message, translated-voice, listing-draft, and fish-listing APIs. The marketplace browse and order screens remain frontend demos and need their own backend wiring if those pages are part of the final demonstration.
 
-Run the test suite from the `backend/` directory:
+Run the test suite from the `backend/` directory with the backend environment:
 
 ```powershell
-.\.venv\Scripts\Activate.ps1
-python -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
 The tests use temporary databases and upload folders; they do not add sample accounts or files to the project's working database.

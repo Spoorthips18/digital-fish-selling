@@ -1,0 +1,77 @@
+.recipient-field {
+  position: static;
+  margin: 18px 0;
+}
+
+.recipient-controls {
+  display: flex;
+  gap: 8px;
+}
+
+.recipient-controls input,
+.kannada-panel select,
+.chat-compose select {
+  min-height: 38px;
+  border: 1px solid #dce5df;
+  border-radius: 5px;
+  background: #fff;
+  padding: 8px 10px;
+  color: #183c43;
+  font: inherit;
+}
+
+.recipient-field small {
+  display: block;
+  margin-top: 6px;
+  color: #607775;
+}
+
+.kannada-panel .field-label,
+.voice-result label {
+  display: block;
+  margin: 12px 0 6px;
+  color: #183c43;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.kannada-panel select {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.voice-result {
+  margin-top: 16px;
+  padding: 13px;
+  border-radius: 5px;
+  background: #f4f8f3;
+  overflow-wrap: anywhere;
+}
+
+.voice-result p {
+  margin: 6px 0;
+  line-height: 1.6;
+}
+
+.voice-result audio,
+.chat-bubble audio {
+  display: block;
+  width: 100%;
+  margin: 7px 0;
+}
+
+.translated-copy {
+  padding-top: 6px;
+  border-top: 1px solid #e5ece5;
+}
+
+.chat-compose select {
+  max-width: 115px;
+}
+
+@media (max-width: 520px) {
+  .recipient-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
