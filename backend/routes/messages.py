@@ -12,6 +12,7 @@ from flask import Blueprint, current_app, jsonify, request, send_from_directory,
 from werkzeug.utils import secure_filename
 
 from database import get_db_connection
+from notification_helpers import create_notification
 from kannada_English.translation.translate_text import translate_text
 from kannada_English.voice_messaging.process_voice_message import process_voice_message
 
@@ -66,6 +67,64 @@ def message_file_path(audio_path):
     return candidate
 
 
+def validate_order_context(connection, raw_order_id, sender_id, receiver_id):
+    """Accept an order link only when the sender and receiver are its two parties."""
+    if raw_order_id in (None, ""):
+        return None, None
+    if isinstance(raw_order_id, bool):
+        return None, ("order_id must be a positive integer.", 400)
+    try:
+        order_id = int(raw_order_id)
+    except (TypeError, ValueError):
+        return None, ("order_id must be a positive integer.", 400)
+    if order_id <= 0 or str(order_id) != str(raw_order_id):
+        return None, ("order_id must be a positive integer.", 400)
+    participant = connection.execute(
+        """SELECT 1 FROM orders AS o
+           JOIN order_items AS oi ON oi.order_id = o.order_id
+           JOIN fish_listings AS fl ON fl.fish_id = oi.fish_id
+           WHERE o.order_id = ?
+             AND ((o.customer_id = ? AND fl.fisherman_id = ?)
+               OR (o.customer_id = ? AND fl.fisherman_id = ?))
+           LIMIT 1""",
+        (order_id, sender_id, receiver_id, receiver_id, sender_id),
+    ).fetchone()
+    if participant is None:
+        return None, ("That order is not shared by these two accounts.", 404)
+    return order_id, None
+
+
+def add_message_notification(connection, *, sender_id, receiver_id, message_id, is_voice, order_id=None):
+    sender = connection.execute(
+        "SELECT name FROM users WHERE user_id = ?", (sender_id,)
+    ).fetchone()
+    sender_name = sender["name"] if sender else "A marketplace user"
+    if order_id is not None:
+        kind = "order_voice_message" if is_voice else "order_text_message"
+        title = f"Voice message about order #{order_id}" if is_voice else f"Message about order #{order_id}"
+        description = (
+            f"{sender_name} sent you a voice message about order #{order_id}."
+            if is_voice else f"{sender_name} sent you a message about order #{order_id}."
+        )
+    else:
+        kind = "voice_message" if is_voice else "text_message"
+        title = "New voice message" if is_voice else "New message"
+        description = (
+            f"{sender_name} sent you a voice message."
+            if is_voice else f"You have a new message from {sender_name}."
+        )
+    create_notification(
+        connection,
+        recipient_id=receiver_id,
+        sender_id=sender_id,
+        notification_type=kind,
+        title=title,
+        description=description,
+        reference_type="message",
+        reference_id=message_id,
+    )
+
+
 @messages_bp.post("/api/messages")
 @login_required
 def send_text_message():
@@ -76,6 +135,7 @@ def send_text_message():
 
     receiver_id = data.get("receiver_id")
     message_text = data.get("message_text")
+    requested_order_id = data.get("order_id")
     message_type = data.get("message_type", "text")
     if isinstance(receiver_id, bool) or not isinstance(receiver_id, int) or receiver_id <= 0:
         return jsonify({"error": "receiver_id must be a positive integer."}), 400
@@ -93,10 +153,19 @@ def send_text_message():
         ).fetchone()
         if receiver is None:
             return jsonify({"error": "Recipient account not found."}), 404
+        order_id, order_error = validate_order_context(
+            connection, requested_order_id, session["user_id"], receiver_id
+        )
+        if order_error:
+            return jsonify({"error": order_error[0]}), order_error[1]
         cursor = connection.execute(
-            """INSERT INTO messages (sender_id, receiver_id, message_type, message_text)
-               VALUES (?, ?, 'text', ?)""",
-            (session["user_id"], receiver_id, message_text.strip()),
+            """INSERT INTO messages (sender_id, receiver_id, message_type, message_text, order_id)
+               VALUES (?, ?, 'text', ?, ?)""",
+            (session["user_id"], receiver_id, message_text.strip(), order_id),
+        )
+        add_message_notification(
+            connection, sender_id=session["user_id"], receiver_id=receiver_id,
+            message_id=cursor.lastrowid, is_voice=False, order_id=order_id,
         )
         connection.commit()
         message = connection.execute(
@@ -119,6 +188,7 @@ def send_translated_text_message():
     message_text = data.get("message_text")
     source_language = data.get("source_language")
     target_language = data.get("target_language")
+    requested_order_id = data.get("order_id")
     if isinstance(receiver_id, bool) or not isinstance(receiver_id, int) or receiver_id <= 0:
         return jsonify({"error": "receiver_id must be a positive integer."}), 400
     if receiver_id == session["user_id"]:
@@ -137,18 +207,27 @@ def send_translated_text_message():
         ).fetchone()
         if receiver is None:
             return jsonify({"error": "Recipient account not found."}), 404
+        order_id, order_error = validate_order_context(
+            connection, requested_order_id, session["user_id"], receiver_id
+        )
+        if order_error:
+            return jsonify({"error": order_error[0]}), order_error[1]
 
         translated_text = translate_text(message_text.strip(), source_language, target_language)
         cursor = connection.execute(
-            """INSERT INTO messages (sender_id, receiver_id, message_type, message_text)
-               VALUES (?, ?, 'text', ?)""",
-            (session["user_id"], receiver_id, message_text.strip()),
+            """INSERT INTO messages (sender_id, receiver_id, message_type, message_text, order_id)
+               VALUES (?, ?, 'text', ?, ?)""",
+            (session["user_id"], receiver_id, message_text.strip(), order_id),
         )
         connection.execute(
             """INSERT INTO message_translations
                (message_id, source_language, target_language, translated_text)
                VALUES (?, ?, ?, ?)""",
             (cursor.lastrowid, source_language, target_language, translated_text),
+        )
+        add_message_notification(
+            connection, sender_id=session["user_id"], receiver_id=receiver_id,
+            message_id=cursor.lastrowid, is_voice=False, order_id=order_id,
         )
         connection.commit()
         row = connection.execute(
@@ -300,6 +379,11 @@ def send_translated_audio_message():
         ).fetchone()
         if receiver is None:
             return jsonify({"error": "Recipient account not found."}), 404
+        order_id, order_error = validate_order_context(
+            connection, request.form.get("order_id"), session["user_id"], receiver_id
+        )
+        if order_error:
+            return jsonify({"error": order_error[0]}), order_error[1]
 
         upload_path = Path(temporary_upload.name) / f"recording.{extension}"
         audio.save(upload_path)
@@ -322,10 +406,10 @@ def send_translated_audio_message():
         saved_files.append(translated_destination)
 
         cursor = connection.execute(
-            """INSERT INTO messages (sender_id, receiver_id, message_type, message_text, audio_path)
-               VALUES (?, ?, 'voice', ?, ?)""",
+            """INSERT INTO messages (sender_id, receiver_id, message_type, message_text, audio_path, order_id)
+               VALUES (?, ?, 'voice', ?, ?, ?)""",
             (session["user_id"], receiver_id, metadata["original_transcript"],
-             f"uploads/audio/{original_name}"),
+             f"uploads/audio/{original_name}", order_id),
         )
         connection.execute(
             """INSERT INTO message_translations
@@ -333,6 +417,10 @@ def send_translated_audio_message():
                VALUES (?, ?, ?, ?, ?)""",
             (cursor.lastrowid, metadata["source_language"], metadata["target_language"],
              metadata["translated_text"], f"uploads/audio/{translated_name}"),
+        )
+        add_message_notification(
+            connection, sender_id=session["user_id"], receiver_id=receiver_id,
+            message_id=cursor.lastrowid, is_voice=True, order_id=order_id,
         )
         connection.commit()
         row = connection.execute(
@@ -418,6 +506,11 @@ def send_audio_message():
         ).fetchone()
         if receiver is None:
             return jsonify({"error": "Recipient account not found."}), 404
+        order_id, order_error = validate_order_context(
+            connection, request.form.get("order_id"), session["user_id"], receiver_id
+        )
+        if order_error:
+            return jsonify({"error": order_error[0]}), order_error[1]
 
         audio_folder = Path(current_app.config["AUDIO_UPLOAD_FOLDER"])
         audio_folder.mkdir(parents=True, exist_ok=True)
@@ -427,9 +520,13 @@ def send_audio_message():
         relative_path = f"uploads/audio/{filename}"
 
         cursor = connection.execute(
-            """INSERT INTO messages (sender_id, receiver_id, message_type, message_text, audio_path)
-               VALUES (?, ?, ?, ?, ?)""",
-            (session["user_id"], receiver_id, message_type, message_text, relative_path),
+            """INSERT INTO messages (sender_id, receiver_id, message_type, message_text, audio_path, order_id)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (session["user_id"], receiver_id, message_type, message_text, relative_path, order_id),
+        )
+        add_message_notification(
+            connection, sender_id=session["user_id"], receiver_id=receiver_id,
+            message_id=cursor.lastrowid, is_voice=True, order_id=order_id,
         )
         connection.commit()
         message = connection.execute(

@@ -20,8 +20,8 @@ async function configureRoleNavigation() {
   const nav = document.querySelector('[data-role-navigation]');
   if (!nav) return;
   const links = role === 'fisherman'
-    ? [['Dashboard', 'fisher-dashboard.html'], ['My catch', 'fisher-dashboard.html#my-catch'], ['Messages', 'messages.html']]
-    : [['Marketplace', 'customer-dashboard.html'], ['Order received', 'customer-orders.html'], ['Messages', 'messages.html']];
+    ? [['Dashboard', 'fisher-dashboard.html'], ['My catch', 'fisher-dashboard.html#my-catch'], ['Orders received', 'fisher-orders.html'], ['Messages', 'messages.html']]
+    : [['Marketplace', 'customer-dashboard.html'], ['My Orders', 'customer-orders.html'], ['Messages', 'messages.html']];
   const currentPage = window.location.pathname.split('/').pop();
   nav.replaceChildren(...links.map(([label, href]) => {
     const link = document.createElement('a');

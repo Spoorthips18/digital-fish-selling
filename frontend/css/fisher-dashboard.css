@@ -16,3 +16,4 @@
 @media (max-width: 760px) {
   .fisher-listing-grid { grid-template-columns: 1fr; }
 }
+.fisher-listing-content > audio { display: block; width: 100%; margin: 10px 0; }

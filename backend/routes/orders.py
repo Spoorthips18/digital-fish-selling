@@ -8,6 +8,7 @@ from functools import wraps
 from flask import Blueprint, jsonify, request, session
 
 from database import get_db_connection
+from notification_helpers import create_notification
 
 
 orders_bp = Blueprint("orders", __name__)
@@ -42,7 +43,7 @@ def serialize_order(connection, order):
     """Return an order with its line items and buyer contact details."""
     order_data = dict(order)
     items = connection.execute(
-        """SELECT oi.order_item_id, oi.fish_id, fl.fish_name, fl.pickup_location,
+        """SELECT oi.order_item_id, oi.fish_id, fl.fish_name, fl.image_path, fl.pickup_location,
                   oi.quantity, oi.price, fl.fisherman_id, u.name AS fisherman_name
            FROM order_items AS oi
            JOIN fish_listings AS fl ON fl.fish_id = oi.fish_id
@@ -168,6 +169,23 @@ def create_order():
                     (remaining, listing["fish_id"]),
                 )
 
+        customer = connection.execute(
+            "SELECT name FROM users WHERE user_id = ?", (session["user_id"],)
+        ).fetchone()
+        item_summary = ", ".join(
+            f"{quantity:g} kg of {listing['fish_name']}" for listing, quantity in products
+        )
+        create_notification(
+            connection,
+            recipient_id=fisherman_id,
+            sender_id=session["user_id"],
+            notification_type="order_placed",
+            title="New order received",
+            description=f"{customer['name']} placed an order for {item_summary}.",
+            reference_type="order",
+            reference_id=order_id,
+        )
+
         connection.commit()
         order = connection.execute("SELECT * FROM orders WHERE order_id = ?", (order_id,)).fetchone()
         return jsonify({"order": serialize_order(connection, order)}), 201
@@ -242,6 +260,7 @@ def update_order_status(order_id):
 
     connection = get_db_connection()
     try:
+        connection.execute("BEGIN IMMEDIATE")
         user = connection.execute("SELECT role FROM users WHERE user_id = ?", (user_id,)).fetchone()
         if user is None:
             session.clear()
@@ -255,13 +274,12 @@ def update_order_status(order_id):
         if role == "customer":
             valid_transition = order["customer_id"] == user_id and current_status == "pending" and new_status == "cancelled"
         else:
-            transitions = {"pending": {"confirmed", "cancelled"}, "confirmed": {"completed"}}
+            transitions = {"pending": {"confirmed", "rejected"}, "confirmed": {"completed"}}
             valid_transition = new_status in transitions.get(current_status, set())
         if not valid_transition:
             return jsonify({"error": "That order status change is not allowed."}), 400
 
-        if new_status == "cancelled":
-            connection.execute("BEGIN IMMEDIATE")
+        if new_status in {"cancelled", "rejected"}:
             items = connection.execute(
                 "SELECT fish_id, quantity FROM order_items WHERE order_id = ?",
                 (order_id,),
@@ -278,6 +296,34 @@ def update_order_status(order_id):
             "UPDATE orders SET order_status = ? WHERE order_id = ?",
             (new_status, order_id),
         )
+        if role == "fisherman" and new_status in {"confirmed", "rejected", "completed"}:
+            fisherman = connection.execute(
+                "SELECT name FROM users WHERE user_id = ?", (user_id,)
+            ).fetchone()
+            fish_rows = connection.execute(
+                """SELECT fl.fish_name, oi.quantity FROM order_items AS oi
+                   JOIN fish_listings AS fl ON fl.fish_id = oi.fish_id
+                   WHERE oi.order_id = ?""",
+                (order_id,),
+            ).fetchall()
+            item_summary = ", ".join(
+                f"{row['quantity']:g} kg of {row['fish_name']}" for row in fish_rows
+            )
+            event = {
+                "confirmed": ("order_accepted", "Order accepted", f"Your order for {item_summary} was accepted by {fisherman['name']}"),
+                "rejected": ("order_rejected", "Order rejected", f"Your order for {item_summary} was rejected by {fisherman['name']}"),
+                "completed": ("order_completed", "Order completed", f"Your order for {item_summary} was marked completed by {fisherman['name']}"),
+            }[new_status]
+            create_notification(
+                connection,
+                recipient_id=order["customer_id"],
+                sender_id=user_id,
+                notification_type=event[0],
+                title=event[1],
+                description=event[2] + ".",
+                reference_type="order",
+                reference_id=order_id,
+            )
         connection.commit()
         updated = connection.execute("SELECT * FROM orders WHERE order_id = ?", (order_id,)).fetchone()
         return jsonify({"order": serialize_order(connection, updated)})

@@ -75,3 +75,6 @@
     flex-direction: column;
   }
 }
+.catch-form [data-manual-listing-fields][hidden],
+.catch-form [data-listing-photo-section][hidden],
+.catch-form [data-listing-extract][hidden] { display: none !important; }

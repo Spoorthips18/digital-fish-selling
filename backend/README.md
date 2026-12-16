@@ -18,7 +18,7 @@ $env:SARVAM_API_KEY = (Get-Content .\kannada_English\.env | Where-Object { $_ -m
 & ".\backend\.venv\Scripts\python.exe" ".\backend\app.py"
 ```
 
-Open `http://127.0.0.1:5000/api/health` to confirm that the API is running. The same app serves Kannada-English processing routes under `/kannada-english/`.
+Open `http://127.0.0.1:8000/api/health` to confirm that the API is running. The same app serves Kannada-English processing routes under `/kannada-english/`.
 
 ## Account API (Stage 5)
 
@@ -99,6 +99,10 @@ Listing creation, changes, and deletion require a logged-in account with the `fi
 
 `DELETE /api/fish/<id>` deletes an owned listing. A listing referenced by an order cannot be deleted; the API returns `409` in that case.
 
+### Tulu audio-only catch
+
+`POST /api/fish/voice-only` accepts multipart form data with an `audio` file from a logged-in fisherman. It creates an available voice-only marketplace listing without requiring fish name, quantity, price, date, or pickup fields. The original audio is stored without transcription or translation. `GET /api/fish/<id>/voice-audio` plays a public available listing's recording (or the owner's recording). Voice-only listings cannot be ordered through the quantity checkout; customers can listen to the recording and contact the fisherman.
+
 Responses wrap a single listing as `{ "fish": { ... } }`. List responses use `{ "fish": [ ... ], "count": n }`. Invalid input returns `400`; unauthenticated writes return `401`; non-fisherman writes return `403`; inaccessible or missing listings return `404`.
 
 ## Fish photo upload (Stage 7)
@@ -109,7 +113,7 @@ A fisherman can upload or replace the photo for their own listing using multipar
 
 Include the active login session cookie and a file field named `image`. JPG, PNG, and WebP are accepted, up to 5 MiB. The server checks both the extension and image file signature, generates its own filename, and stores the relative path in SQLite. Uploaded files are kept in `uploads/fish/` and excluded from Git.
 
-A successful response contains an `image_url`, for example `/api/fish/12/image`. Use that URL to retrieve the photo. Available listing photos can be viewed publicly; non-available listing photos are limited to their owner. Replacing a photo or deleting its listing removes the previous stored image.
+A successful response contains an `image_url`, for example `/api/fish/12/image`. Use that URL to retrieve the photo. Available listing photos can be viewed publicly; non-available listing photos are available to their owner and customers who have an order containing that listing. Replacing a photo or deleting its listing removes the previous stored image.
 
 ## Fish search and availability (Stage 8)
 
@@ -136,9 +140,9 @@ Customers place orders with `POST /api/orders` using their login session. The re
 
 An order can contain listings from one fisherman. The server checks availability and stock, records each item's price at checkout, calculates the total, and reduces the listing quantity in one database transaction. If stock is exhausted, the listing status becomes `sold`.
 
-`GET /api/orders` returns the logged-in customer's order history or, for a fisherman, orders containing their listings. `GET /api/orders/<id>` returns one order to its customer or fulfilling fisherman.
+`GET /api/orders` returns the logged-in customer's order history or, for a fisherman, orders containing their listings. `GET /api/orders/<id>` returns one order to its customer or fulfilling fisherman. Order items include the fish image path, pickup location, fisher name, quantity and checkout price. Orders include their creation timestamp, status, total and customer details where appropriate.
 
-For `PUT /api/orders/<id>/status`, send `{ "order_status": "..." }`. A customer can cancel a pending order. The fisherman can confirm or cancel a pending order, then mark a confirmed order completed. Other status transitions are rejected.
+For `PUT /api/orders/<id>/status`, send `{ "order_status": "..." }`. A customer can cancel a pending order. The owning fisherman can accept a pending order with `confirmed`, reject it with `rejected`, then mark a confirmed order `completed`. Rejecting or cancelling restores its stock. Other status transitions and actions by unrelated accounts are rejected. Existing SQLite orders are preserved when the startup migration adds the `rejected` status.
 
 ## Messages and audio API (Stage 10)
 
@@ -154,6 +158,8 @@ All messaging endpoints require a logged-in account. A user can read only conver
   "message_text": "Your fish is ready for pickup."
 }
 ```
+
+Messages opened from an order may include an `order_id`. The backend verifies that the logged-in sender and receiver are the customer and fisherman for that order, stores the association with the message, and labels the receiver's notification with the order number. The same optional `order_id` is accepted by translated text, translated audio, and audio-only message endpoints. Replies from either participant generate a notification for the other participant.
 
 ### Read a conversation
 
@@ -175,11 +181,24 @@ Retrieve a recording with `GET /api/messages/audio/<message_id>` using the sende
 
 `GET /api/messages?with_user=<id>` includes `source_language`, `target_language`, `translated_text`, and, for translated voice messages, `audio_url` and `translated_audio_url`. Both audio URLs require the sender's or receiver's login session.
 
+## Notifications API
+
+Message and order notifications are saved in the same SQLite transaction as their source event. Text, Kannada-English translated text, translated voice, and audio-only (including Tulu) messages notify only the receiver. New orders notify the listing's fisherman; accepted, rejected, and completed status changes notify the customer. The `notifications` table is created safely on startup and existing database rows are preserved. A unique event key prevents duplicate notifications.
+
+All endpoints below require the logged-in session and only operate on that account's notifications:
+
+- `GET /api/notifications?limit=30` returns newest notifications and `unread_count` (limit is capped at 100).
+- `GET /api/notifications/unread-count` returns the unread count.
+- `PATCH /api/notifications/<notification_id>/read` marks one owned notification as read.
+- `PATCH /api/notifications/read-all` marks all of the current user's notifications as read.
+
+Messages use `reference_type: "message"` and the message ID; order events use `reference_type: "order"` and the order ID. Foreign notification IDs return `404`, without revealing another user's data.
+
 The independent Kannada-English draft/translation endpoints are also mounted under `/kannada-english/`; for example, `POST /kannada-english/api/fish-listing/draft`. Draft extraction requires a logged-in fisherman. It returns a review-only draft and never publishes a listing.
 
 ## API checks and frontend connection (Stage 11)
 
-The frontend now calls the login, message, translated-voice, listing-draft, and fish-listing APIs. The marketplace browse and order screens remain frontend demos and need their own backend wiring if those pages are part of the final demonstration.
+The frontend calls the account, messaging, notification, listing, and order APIs. Notification updates are polled every five seconds while the page is visible and refreshed when it becomes active. The list is refreshed only while its panel is open; requests do not overlap.
 
 Run the test suite from the `backend/` directory with the backend environment:
 
@@ -196,7 +215,7 @@ The API allows credentialed requests from one configured frontend origin. The de
 After login, browser requests must include credentials so the session cookie is sent:
 
 ```javascript
-const response = await fetch("http://127.0.0.1:5000/api/fish", {
+const response = await fetch("http://127.0.0.1:8000/api/fish", {
   credentials: "include"
 });
 const result = await response.json();

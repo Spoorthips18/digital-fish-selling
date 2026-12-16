@@ -14,12 +14,12 @@ from database import get_db_connection
 
 fish_bp = Blueprint("fish", __name__)
 FISH_FIELDS = (
-    "fish_id, fisherman_id, fish_name, description, quantity, price, image_path, catch_period, pickup_location, "
+    "fish_id, fisherman_id, fish_name, description, quantity, price, image_path, voice_only, voice_audio_path, catch_period, pickup_location, "
     "catch_date, availability_date, availability_time, status, created_at"
 )
 MARKETPLACE_FIELDS = (
     "fl.fish_id, fl.fisherman_id, fl.fish_name, fl.description, fl.quantity, fl.price, "
-    "fl.image_path, fl.catch_period, fl.pickup_location, fl.catch_date, fl.availability_date, "
+    "fl.image_path, fl.voice_only, fl.voice_audio_path, fl.catch_period, fl.pickup_location, fl.catch_date, fl.availability_date, "
     "fl.availability_time, fl.status, fl.created_at, u.name AS fisherman_name"
 )
 ALLOWED_STATUSES = {"available", "reserved", "sold", "unavailable"}
@@ -126,6 +126,16 @@ def get_listing(connection, fish_id):
     ).fetchone()
 
 
+def public_listing(row):
+    """Return listing fields and an audio URL without exposing a disk path."""
+    listing = dict(row)
+    audio_path = listing.pop("voice_audio_path", None)
+    listing["voice_audio_url"] = (
+        f"/api/fish/{listing['fish_id']}/voice-audio" if audio_path else None
+    )
+    return listing
+
+
 @fish_bp.post("/api/fish")
 @fisherman_required
 def create_fish_listing():
@@ -152,7 +162,68 @@ def create_fish_listing():
         )
         connection.commit()
         listing = get_listing(connection, cursor.lastrowid)
-        return jsonify({"fish": dict(listing)}), 201
+        return jsonify({"fish": public_listing(listing)}), 201
+    finally:
+        connection.close()
+
+
+@fish_bp.post("/api/fish/voice-only")
+@fisherman_required
+def create_tulu_voice_listing():
+    """Publish a Tulu catch listing using only its original audio recording."""
+    audio = request.files.get("audio")
+    if audio is None or not audio.filename:
+        return jsonify({"error": "Choose the Tulu recording in the 'audio' field."}), 400
+    extension = audio.filename.rsplit(".", 1)[-1].lower() if "." in audio.filename else ""
+    if extension not in {"mp3", "wav", "m4a", "ogg", "webm"}:
+        return jsonify({"error": "Allowed audio types are MP3, WAV, M4A, OGG, and WebM."}), 400
+
+    audio.stream.seek(0, 2)
+    size = audio.stream.tell()
+    audio.stream.seek(0)
+    if size == 0:
+        return jsonify({"error": "The recording is empty."}), 400
+    if size > current_app.config["MAX_AUDIO_SIZE"]:
+        return jsonify({"error": "Audio recordings must be 10 MiB or smaller."}), 413
+    header = audio.stream.read(12)
+    audio.stream.seek(0)
+    valid_signature = (
+        (extension == "wav" and header[:4] == b"RIFF" and header[8:12] == b"WAVE")
+        or (extension == "ogg" and header[:4] == b"OggS")
+        or (extension == "webm" and header[:4] == b"\x1a\x45\xdf\xa3")
+        or (extension == "m4a" and header[4:8] == b"ftyp")
+        or (extension == "mp3" and (header[:3] == b"ID3" or
+            (len(header) >= 2 and header[0] == 0xFF and header[1] & 0xE0 == 0xE0))
+        )
+    )
+    if not valid_signature:
+        return jsonify({"error": "The file contents do not match the audio extension."}), 400
+
+    audio_folder = Path(current_app.config["AUDIO_UPLOAD_FOLDER"])
+    audio_folder.mkdir(parents=True, exist_ok=True)
+    filename = f"{uuid.uuid4().hex}.{extension}"
+    saved_file = audio_folder / filename
+    audio.save(saved_file)
+    connection = get_db_connection()
+    try:
+        cursor = connection.execute(
+            """INSERT INTO fish_listings
+               (fisherman_id, fish_name, description, quantity, price,
+                voice_only, voice_audio_path, status)
+               VALUES (?, 'Tulu voice catch', 'Tulu voice-only catch listing', 0, 0, 1, ?, 'available')""",
+            (session["user_id"], f"uploads/audio/{filename}"),
+        )
+        connection.commit()
+        listing = get_listing(connection, cursor.lastrowid)
+        return jsonify({"fish": public_listing(listing)}), 201
+    except sqlite3.IntegrityError:
+        connection.rollback()
+        saved_file.unlink(missing_ok=True)
+        return jsonify({"error": "The Tulu voice listing could not be saved."}), 400
+    except Exception:
+        connection.rollback()
+        saved_file.unlink(missing_ok=True)
+        raise
     finally:
         connection.close()
 
@@ -187,7 +258,7 @@ def list_fish():
                 "JOIN users AS u ON u.user_id = fl.fisherman_id "
                 "WHERE fl.status = 'available' ORDER BY fl.created_at DESC, fl.fish_id DESC"
             ).fetchall()
-        return jsonify({"fish": [dict(listing) for listing in listings], "count": len(listings)})
+        return jsonify({"fish": [public_listing(listing) for listing in listings], "count": len(listings)})
     finally:
         connection.close()
 
@@ -203,7 +274,7 @@ def get_fish_listing(fish_id):
         is_owner = session.get("user_id") == listing["fisherman_id"]
         if listing["status"] != "available" and not is_owner:
             return jsonify({"error": "Fish listing not found."}), 404
-        return jsonify({"fish": dict(listing)})
+        return jsonify({"fish": public_listing(listing)})
     finally:
         connection.close()
 
@@ -238,7 +309,7 @@ def update_fish_listing(fish_id):
         )
         connection.commit()
         updated = get_listing(connection, fish_id)
-        return jsonify({"fish": dict(updated)})
+        return jsonify({"fish": public_listing(updated)})
     finally:
         connection.close()
 
@@ -262,6 +333,7 @@ def delete_fish_listing(fish_id):
             connection.rollback()
             return jsonify({"error": "This listing is part of an order and cannot be deleted."}), 409
         remove_stored_image(listing["image_path"])
+        remove_stored_audio(listing["voice_audio_path"])
         return jsonify({"message": "Fish listing deleted."})
     finally:
         connection.close()
@@ -276,6 +348,37 @@ def remove_stored_image(image_path):
     image_file = (upload_folder / Path(image_path).name).resolve()
     if image_file.parent == upload_folder and image_file.is_file():
         image_file.unlink()
+
+
+def remove_stored_audio(audio_path):
+    """Remove a generated listing recording without following external paths."""
+    if not audio_path:
+        return
+    audio_folder = Path(current_app.config["AUDIO_UPLOAD_FOLDER"]).resolve()
+    audio_file = (audio_folder / Path(audio_path).name).resolve()
+    if audio_file.parent == audio_folder and audio_file.is_file():
+        audio_file.unlink()
+
+
+@fish_bp.get("/api/fish/<int:fish_id>/voice-audio")
+def get_fish_voice_audio(fish_id):
+    """Play a published Tulu voice listing or the owner's own recording."""
+    connection = get_db_connection()
+    try:
+        listing = get_listing(connection, fish_id)
+    finally:
+        connection.close()
+    if listing is None or not listing["voice_only"] or not listing["voice_audio_path"]:
+        return jsonify({"error": "Voice listing not found."}), 404
+    if listing["status"] != "available" and session.get("user_id") != listing["fisherman_id"]:
+        return jsonify({"error": "Voice listing not found."}), 404
+    audio_folder = Path(current_app.config["AUDIO_UPLOAD_FOLDER"]).resolve()
+    audio_file = (audio_folder / Path(listing["voice_audio_path"]).name).resolve()
+    if audio_file.parent != audio_folder or not audio_file.is_file():
+        return jsonify({"error": "The voice recording could not be found."}), 404
+    response = send_from_directory(audio_folder, audio_file.name, as_attachment=False)
+    response.headers["Cache-Control"] = "public, max-age=300" if listing["status"] == "available" else "private, no-store"
+    return response
 
 
 @fish_bp.post("/api/fish/<int:fish_id>/image")
@@ -341,17 +444,26 @@ def upload_fish_image(fish_id):
 
 @fish_bp.get("/api/fish/<int:fish_id>/image")
 def get_fish_image(fish_id):
-    """Serve an available listing photo, or allow its owner to view it."""
+    """Serve a public available listing photo or one an order participant may view."""
     connection = get_db_connection()
     try:
         listing = get_listing(connection, fish_id)
+        if listing is not None:
+            is_owner = session.get("user_id") == listing["fisherman_id"]
+            is_buyer = False
+            if session.get("user_id") is not None and not is_owner:
+                is_buyer = connection.execute(
+                    """SELECT 1 FROM order_items AS oi
+                       JOIN orders AS o ON o.order_id = oi.order_id
+                       WHERE oi.fish_id = ? AND o.customer_id = ? LIMIT 1""",
+                    (fish_id, session["user_id"]),
+                ).fetchone() is not None
     finally:
         connection.close()
 
     if listing is None:
         return jsonify({"error": "Fish listing not found."}), 404
-    is_owner = session.get("user_id") == listing["fisherman_id"]
-    if listing["status"] != "available" and not is_owner:
+    if listing["status"] != "available" and not (is_owner or is_buyer):
         return jsonify({"error": "Fish listing not found."}), 404
     if not listing["image_path"]:
         return jsonify({"error": "This listing has no photo."}), 404
@@ -422,6 +534,6 @@ def search_fish():
             "ORDER BY created_at DESC, fish_id DESC",
             parameters,
         ).fetchall()
-        return jsonify({"fish": [dict(listing) for listing in listings], "count": len(listings)})
+        return jsonify({"fish": [public_listing(listing) for listing in listings], "count": len(listings)})
     finally:
         connection.close()

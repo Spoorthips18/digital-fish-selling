@@ -19,6 +19,11 @@ function getRecipientId() {
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
+function getCurrentOrderId() {
+  const orderId = Number(new URLSearchParams(window.location.search).get('order_id'));
+  return Number.isInteger(orderId) && orderId > 0 ? orderId : null;
+}
+
 function audioUrl(path) {
   return path ? new URL(path, apiBaseUrl || window.location.href).href : '';
 }
@@ -92,6 +97,13 @@ if (catchForm) {
   const audioInput = catchForm.querySelector('[data-listing-voice-file]');
   const audioPreview = catchForm.querySelector('[data-listing-preview]');
   const voiceStatus = catchForm.querySelector('[data-voice-message]');
+  const manualFields = [...catchForm.querySelectorAll('[data-manual-listing-fields]')];
+  const photoSections = [...catchForm.querySelectorAll('[data-listing-photo-section]')];
+  const listingSubmit = catchForm.querySelector('[data-listing-submit]');
+  const confirmText = catchForm.querySelector('[data-listing-confirm-text]');
+  const voiceEntryHeading = catchForm.querySelector('[data-voice-entry-heading]');
+  const requiredManualInputs = ['#fish-type', '#quantity', '#price', '#pickup-location']
+    .map((selector) => catchForm.querySelector(selector));
   let listingRecorder;
   let listingStream;
   let listingChunks = [];
@@ -99,15 +111,31 @@ if (catchForm) {
   let listingAudioUrl;
 
   const isTuluVoiceOnly = () => voiceLanguage.value === 'tulu';
-  voiceLanguage.addEventListener('change', () => {
-    extractButton.disabled = isTuluVoiceOnly() || !listingAudio;
-    if (isTuluVoiceOnly()) {
-      voiceStatus.textContent = 'Tulu is voice-only here. You can record and play it back; transcription and translation are not used. Enter listing details in the fields above.';
+  const updateListingVoiceMode = () => {
+    const tuluOnly = isTuluVoiceOnly();
+    manualFields.forEach((element) => { element.hidden = tuluOnly; });
+    photoSections.forEach((element) => { element.hidden = false; });
+    requiredManualInputs.forEach((input) => { input.required = !tuluOnly; });
+    otherName.required = !tuluOnly && fishType.value === 'other';
+    extractButton.hidden = tuluOnly;
+    extractButton.style.display = tuluOnly ? 'none' : '';
+    voiceEntryHeading.textContent = tuluOnly ? 'Tulu voice-only catch' : 'Voice entry (optional)';
+    listingSubmit.childNodes[0].textContent = tuluOnly ? 'Publish Tulu voice listing ' : 'Publish reviewed listing ';
+    confirmText.textContent = tuluOnly
+      ? 'I reviewed and confirm this Tulu voice listing before publishing.'
+      : 'I reviewed and confirm these details before publishing.';
+    recordButton.textContent = tuluOnly ? 'Record Tulu voice' : 'Record details';
+    if (tuluOnly) {
+      voiceStatus.textContent = 'Tulu mode is voice-only: record or choose a Tulu clip, preview it, then confirm to publish. Nothing is transcribed or translated.';
     } else if (listingAudio) {
       voiceStatus.textContent = 'Recording ready. Play it back before extracting the Kannada-English draft.';
     } else {
       voiceStatus.textContent = 'Record or choose audio to continue.';
     }
+  };
+  voiceLanguage.addEventListener('change', () => {
+    extractButton.disabled = isTuluVoiceOnly() || !listingAudio;
+    updateListingVoiceMode();
   });
 
   const showListingAudio = (blob) => {
@@ -280,6 +308,46 @@ if (catchForm) {
 
   catchForm.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (isTuluVoiceOnly()) {
+      if (!listingAudio || listingAudio.size === 0) {
+        voiceStatus.textContent = 'Record or choose a Tulu audio clip first, then preview it.';
+        return;
+      }
+      if (listingAudio.size > 10 * 1024 * 1024) {
+        voiceStatus.textContent = 'The recording exceeds the backend 10 MiB limit.';
+        return;
+      }
+      const extension = listingAudio.type.includes('ogg') ? 'ogg'
+        : listingAudio.type.includes('mp4') ? 'm4a'
+          : listingAudio.type.includes('wav') ? 'wav'
+            : listingAudio.type.includes('mpeg') ? 'mp3' : 'webm';
+      const audioForm = new FormData();
+      audioForm.append('audio', listingAudio, `tulu-catch.${extension}`);
+      const submitButton = catchForm.querySelector('[data-listing-submit]');
+      submitButton.disabled = true;
+      catchResult.textContent = 'Publishing the Tulu voice-only catch...';
+      try {
+        const created = await requestApi('/api/fish/voice-only', { method: 'POST', body: audioForm });
+        const dashboardUrl = new URL('fisher-dashboard.html', window.location.href);
+        dashboardUrl.searchParams.set('published', created.fish.fish_id);
+        dashboardUrl.searchParams.set('voice_only', 'tulu');
+        const photo = catchForm.querySelector('[data-photo-input]').files[0];
+        if (photo) {
+          try {
+            const photoForm = new FormData();
+            photoForm.append('image', photo);
+            await requestApi(`/api/fish/${created.fish.fish_id}/image`, { method: 'POST', body: photoForm });
+          } catch {
+            dashboardUrl.searchParams.set('photo', 'failed');
+          }
+        }
+        window.location.assign(dashboardUrl.href);
+      } catch (error) {
+        catchResult.textContent = error.message;
+        submitButton.disabled = false;
+      }
+      return;
+    }
     const fishName = fishType.value === 'other' ? otherName.value.trim() : fishType.value;
     const submitButton = catchForm.querySelector('button[type="submit"]');
     submitButton.disabled = true;
@@ -322,6 +390,7 @@ if (catchForm) {
       submitButton.disabled = false;
     }
   });
+  updateListingVoiceMode();
 }
 
 const marketplaceGrid = document.querySelector('[data-marketplace-listings]');
@@ -351,7 +420,7 @@ if (marketplaceGrid) {
     } else {
       const placeholder = document.createElement('span');
       placeholder.className = 'marketplace-photo-placeholder';
-      placeholder.textContent = 'Photo not added';
+      placeholder.textContent = fish.voice_only ? 'Tulu voice catch' : 'Photo not added';
       photo.append(placeholder);
     }
     const badge = document.createElement('span');
@@ -375,13 +444,14 @@ if (marketplaceGrid) {
     const perKg = document.createElement('small');
     perKg.textContent = ' / kg';
     price.append(perKg);
+    if (fish.voice_only) price.textContent = 'Voice only';
     titleRow.append(details, price);
     body.append(titleRow);
 
     const meta = document.createElement('div');
     meta.className = 'fish-meta';
     const quantity = document.createElement('span');
-    quantity.textContent = `${fish.quantity} kg available`;
+    quantity.textContent = fish.voice_only ? 'Tulu audio only' : `${fish.quantity} kg available`;
     const timing = document.createElement('span');
     const timingParts = [];
     if (fish.catch_period) timingParts.push(`Caught ${fish.catch_period}`);
@@ -389,11 +459,35 @@ if (marketplaceGrid) {
     timing.textContent = timingParts.join(' · ') || 'Ready to sell';
     meta.append(quantity, timing);
     body.append(meta);
+    if (fish.voice_only && fish.voice_audio_url) {
+      const voicePlayer = document.createElement('audio');
+      voicePlayer.controls = true;
+      voicePlayer.preload = 'none';
+      voicePlayer.src = new URL(fish.voice_audio_url, apiBaseUrl || window.location.href).href;
+      voicePlayer.setAttribute('aria-label', 'Tulu catch voice recording');
+      body.append(voicePlayer);
+      const voiceNote = document.createElement('p');
+      voiceNote.className = 'marketplace-fish-description';
+      voiceNote.textContent = 'Listen to the fisher’s Tulu recording for catch details. This voice-only listing cannot be ordered through the quantity form.';
+      body.append(voiceNote);
+      const contactLink = document.createElement('a');
+      const contactUrl = new URL('messages.html', window.location.href);
+      contactUrl.searchParams.set('recipient_id', fish.fisherman_id);
+      contactLink.href = contactUrl.href;
+      contactLink.className = 'outline-button';
+      contactLink.textContent = 'Message the fisher';
+      body.append(contactLink);
+    }
     if (fish.description) {
       const description = document.createElement('p');
       description.className = 'marketplace-fish-description';
       description.textContent = fish.description;
       body.append(description);
+    }
+
+    if (fish.voice_only) {
+      card.append(photo, body);
+      return card;
     }
 
     const orderForm = document.createElement('form');
@@ -604,6 +698,7 @@ if (chatForm) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           receiver_id: recipientId,
+          order_id: getCurrentOrderId(),
           message_text: input.value,
           source_language: sourceLanguage,
           target_language: targetLanguage
@@ -717,6 +812,7 @@ if (voiceRecordButton) {
         : recording.type.includes('wav') ? 'wav' : 'webm';
     const formData = new FormData();
     formData.append('receiver_id', String(recipientId));
+    if (getCurrentOrderId()) formData.append('order_id', String(getCurrentOrderId()));
     formData.append('language', document.querySelector('[data-voice-language]').value);
     formData.append('audio', recording, `voice-message.${extension}`);
     sendButton.disabled = true;
@@ -814,6 +910,7 @@ if (recordButton) {
         : file.type.includes('wav') ? 'wav' : 'webm';
     const formData = new FormData();
     formData.append('receiver_id', String(recipientId));
+    if (getCurrentOrderId()) formData.append('order_id', String(getCurrentOrderId()));
     formData.append('message_type', 'audio');
     formData.append('audio', file, `tulu-message.${extension}`);
     sendButton.disabled = true;

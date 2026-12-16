@@ -11,6 +11,7 @@ if str(REPOSITORY_ROOT) not in sys.path:
 from database import initialize_db
 from routes.fish import fish_bp
 from routes.messages import messages_bp
+from routes.notifications import notifications_bp
 from routes.orders import orders_bp
 from routes.users import users_bp
 from kannada_English.app import bp as kannada_english_bp
@@ -25,6 +26,7 @@ def create_app():
     app.register_blueprint(fish_bp)
     app.register_blueprint(orders_bp)
     app.register_blueprint(messages_bp)
+    app.register_blueprint(notifications_bp)
     app.register_blueprint(kannada_english_bp, url_prefix="/kannada-english")
 
     @app.before_request
@@ -60,7 +62,7 @@ def create_app():
         if origin and origin == app.config["FRONTEND_ORIGIN"]:
             response.headers["Access-Control-Allow-Origin"] = origin
             response.headers["Access-Control-Allow-Credentials"] = "true"
-            response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE, OPTIONS"
+            response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
             response.headers["Access-Control-Allow-Headers"] = "Content-Type"
             response.vary.add("Origin")
         return response
@@ -77,5 +79,5 @@ app = create_app()
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=True, port=8000)
 

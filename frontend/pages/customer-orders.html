@@ -9,8 +9,10 @@
   <link rel="stylesheet" href="../css/features.css">
   <link rel="stylesheet" href="../css/order-portals.css">
   <link rel="stylesheet" href="../css/order-nav.css">
+  <link rel="stylesheet" href="../css/notifications.css">
   <script src="../js/config.js" defer></script>
   <script src="../js/role-navigation.js" defer></script>
+  <script src="../js/notifications.js" defer></script>
   <script src="../js/customer-orders.js" defer></script>
 </head>
 <body class="feature-page" data-allowed-role="customer">
@@ -18,14 +20,14 @@
     <a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">≈</span> SeaBasket</a>
     <nav class="feature-nav" data-role-navigation aria-label="Customer navigation">
       <a href="customer-dashboard.html">Marketplace</a>
-      <a class="active" href="customer-orders.html">Order received</a>
+      <a class="active" href="customer-orders.html">My Orders</a>
       <a href="messages.html">Messages</a>
     </nav>
     <a class="profile-chip" href="login.html"><span class="profile-avatar">C</span><span>My account</span></a>
   </header>
   <main class="feature-main order-portal-main">
     <div class="page-intro"><p class="eyebrow">CUSTOMER PORTAL</p><h1>Your <em>orders.</em></h1><p>Review the fish and quantities you ordered, then message the fisher if you have a question.</p></div>
-    <p class="portal-status" data-customer-orders-status aria-live="polite">Loading your orders...</p>
+    <div class="orders-toolbar"><p class="portal-status" data-customer-orders-status aria-live="polite">Loading your orders...</p><button class="outline-button" data-refresh-customer-orders type="button">Refresh</button></div>
     <section class="customer-order-list" data-customer-orders aria-live="polite"></section>
     <a class="button button-primary" href="customer-dashboard.html">Browse today's catch</a>
   </main>

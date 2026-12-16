@@ -22,6 +22,10 @@ function formatMoney(value) {
   return `₹${Number(value).toLocaleString('en-IN')} per kg`;
 }
 
+function orderStatusText(status) {
+  return ({ confirmed: 'Accepted', cancelled: 'Cancelled' })[status] || status || 'Pending';
+}
+
 function wasCreatedToday(value) {
   if (!value) return false;
   // SQLite stores timestamps in UTC without a timezone suffix.
@@ -45,6 +49,25 @@ function renderListing(fish) {
   }
   const content = document.createElement('div');
   content.className = 'fisher-listing-content';
+  if (fish.voice_only) {
+    if (fish.image_path) {
+      const image = document.createElement('img');
+      image.className = 'fisher-listing-photo';
+      image.src = `${apiBaseUrl}/api/fish/${fish.fish_id}/image`;
+      image.alt = 'Photo of your Tulu voice catch';
+      card.append(image);
+    }
+    addText(content, 'h3', '', 'Tulu voice catch');
+    const audio = document.createElement('audio');
+    audio.controls = true;
+    audio.preload = 'none';
+    audio.src = new URL(fish.voice_audio_url, apiBaseUrl || window.location.href).href;
+    audio.setAttribute('aria-label', 'Your Tulu catch recording');
+    content.append(audio);
+    addText(content, 'span', 'listing-badge listing-available', 'voice only');
+    card.append(content);
+    return card;
+  }
   addText(content, 'h3', '', fish.fish_name || 'Fish listing');
   addText(content, 'p', 'fisher-listing-price', formatMoney(fish.price));
   addText(content, 'p', '', `${fish.quantity} kg available`);
@@ -63,7 +86,7 @@ function renderFisherOrder(order) {
   const heading = document.createElement('div');
   heading.className = 'fisher-order-heading';
   addText(heading, 'h3', '', `Order #${order.order_id}`);
-  addText(heading, 'span', 'order-status-badge', (order.order_status || 'pending').replaceAll('_', ' '));
+  addText(heading, 'span', `order-status-badge status-${order.order_status}`, orderStatusText(order.order_status));
   card.append(heading);
   addText(card, 'p', 'fisher-order-customer', `Customer: ${order.customer_name || 'Marketplace customer'} (account ${order.customer_id})`);
   (order.items || []).forEach((item) => {

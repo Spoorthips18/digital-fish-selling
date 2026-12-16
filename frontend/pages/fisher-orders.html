@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#063b4a">
+  <title>Orders received | SeaBasket</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/features.css">
+  <link rel="stylesheet" href="../css/order-portals.css">
+  <link rel="stylesheet" href="../css/notifications.css">
+  <script src="../js/config.js" defer></script>
+  <script src="../js/role-navigation.js" defer></script>
+  <script src="../js/notifications.js" defer></script>
+  <script src="../js/fisher-orders.js" defer></script>
+</head>
+<body class="feature-page" data-allowed-role="fisherman">
+  <header class="site-header feature-header">
+    <a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">≈</span> SeaBasket</a>
+    <nav class="feature-nav" data-role-navigation aria-label="Fisher navigation">
+      <a href="fisher-dashboard.html">Dashboard</a>
+      <a href="fisher-dashboard.html#my-catch">My catch</a>
+      <a class="active" href="fisher-orders.html">Orders received</a>
+      <a href="messages.html">Messages</a>
+    </nav>
+    <a class="profile-chip" href="login.html"><span class="profile-avatar">F</span><span>My account</span></a>
+  </header>
+  <main class="feature-main order-portal-main">
+    <div class="page-intro"><p class="eyebrow">FISHERMAN PORTAL</p><h1>Orders <em>received.</em></h1><p>Review each customer order, update its status, or contact the customer.</p></div>
+    <div class="orders-toolbar"><p class="portal-status" data-fisher-orders-status aria-live="polite">Loading orders...</p><button class="outline-button" data-refresh-fisher-orders type="button">Refresh</button></div>
+    <section class="fisher-order-list" data-fisher-orders aria-live="polite"></section>
+    <div class="order-list-empty" data-fisher-orders-empty hidden>No orders have been placed for your catch yet.</div>
+  </main>
+  <footer class="dashboard-footer"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">≈</span> SeaBasket</a><span>Fresh catch, familiar faces.</span></footer>
+</body>
+</html>
